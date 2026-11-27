@@ -5,17 +5,18 @@ import test from 'node:test';
 
 // Exercise the shipped factory without a browser or an additional test dependency.
 const source = await readFile(new URL('../client.js', import.meta.url), 'utf8');
-/** Load the shipped factory in a sandbox; `timers` can record the request fences. */
-function loadClient(fetch = async () => ({ ok: true, json: async () => ({ ok: true }) }), timers = { setTimeout, clearTimeout }) {
+/** Load the shipped factory in a sandbox; `timers` can record the request fences, `lang` sets the page language. */
+function loadClient(fetch = async () => ({ ok: true, json: async () => ({ ok: true }) }), timers = { setTimeout, clearTimeout }, lang = undefined) {
   let api;
   const context = {
     window: { __ModuleLoader__: { load(module) {
       api = module.factory(() => ({ createElement() {}, forwardRef: (render) => render, Component: class {} }));
     } } },
     fetch, AbortController, setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout, console, URL,
+    ...(typeof lang === 'string' ? { document: { documentElement: { lang } } } : {}),
   };
   vm.runInNewContext(source.replace('    // ---------------------------------------------------------------- mount',
-    '    return { filterSkills, runtimeBadge, createRuntime, trackedUpdateSkills, updateViewOf, updateCandidatesOf, updateTargetsOf, toggleUpdateTarget, canApplyUpdates, Segmented, TabBar, usagePeriodProjection, diagnosisRows, diagnosisTally, previewFileTree, cachedPreview, rememberPreview, PREVIEW_MEMORY, originLabel, REQUEST_TIMEOUT_MS, UPDATE_CHECK_REQUEST_TIMEOUT_MS, UPDATE_CHECK_CHUNK, ROW_BATCH, nextRowLimit, trapFocus, zh, en };\n    // ---------------------------------------------------------------- mount'), context);
+    '    return { filterSkills, runtimeBadge, createRuntime, trackedUpdateSkills, updateViewOf, updateCandidatesOf, updateTargetsOf, toggleUpdateTarget, canApplyUpdates, formatCompactNumber, Segmented, TabBar, usagePeriodProjection, diagnosisRows, diagnosisTally, previewFileTree, cachedPreview, rememberPreview, PREVIEW_MEMORY, originLabel, REQUEST_TIMEOUT_MS, UPDATE_CHECK_REQUEST_TIMEOUT_MS, UPDATE_CHECK_CHUNK, ROW_BATCH, nextRowLimit, trapFocus, zh, en };\n    // ---------------------------------------------------------------- mount'), context);
   return api;
 }
 const {
@@ -250,6 +251,38 @@ test('both shipped dictionaries stay synchronized with runtime strings in both d
     const diskKeys = Object.keys(disk).filter((key) => key !== 'meta').sort();
     assert.deepEqual(diskKeys, Object.keys(dictionary).sort(), `${lang} key sets match`);
     for (const [key, value] of Object.entries(dictionary)) assert.equal(disk[key], value, `${lang}:${key}`);
+  }
+});
+
+test('install counts read compact in the page language, with a dash for none', () => {
+  const { formatCompactNumber: compactEn } = loadClient(undefined, undefined, 'en');
+  const { formatCompactNumber: compactZh } = loadClient(undefined, undefined, 'zh');
+  assert.equal(compactEn(4_600_000), '4.6M');
+  assert.equal(compactZh(4_570_000), '457万');
+  assert.equal(compactEn(1_000_000), '1M');
+  assert.equal(compactEn(123), '123');
+  assert.equal(compactEn(0), '—', 'no count is a dash, not a zero');
+  assert.equal(compactEn(undefined), '—');
+});
+
+test('the leaderboard and manual-update copy replaces the old idle and auto-update strings', () => {
+  assert.equal(zh['discover.columnRank'], '#');
+  assert.equal(en['discover.columnRank'], '#');
+  assert.equal(zh['discover.notInstallable'], '不可安装');
+  assert.equal(en['discover.notInstallable'], 'Not installable');
+  assert.equal(en['updates.eyebrow'], 'SKILL UPDATES');
+  for (const [lang, dictionary] of [['zh', zh], ['en', en]]) {
+    for (const key of ['discover.eyebrow', 'discover.installsExact', 'updates.idleBody', 'updates.retryFailed', 'updates.rowFailed']) {
+      assert.equal(typeof dictionary[key], 'string', `${lang}:${key} is missing`);
+      assert.equal(dictionary[key].length > 0, true, `${lang}:${key} is empty`);
+    }
+    for (const key of [
+      'discover.title', 'discover.body', 'discover.popular', 'discover.popularScope',
+      'discover.idle.title', 'discover.idle.body', 'discover.installsUnit',
+      'updates.autoToggle', 'updates.autoHint', 'updates.appliedAuto', 'updates.onlyAvailable',
+    ]) {
+      assert.equal(Object.hasOwn(dictionary, key), false, `${lang}:${key} should be gone`);
+    }
   }
 });
 

@@ -202,21 +202,16 @@ window.__ModuleLoader__.load({
       'skill.origin': '来源 {ref}',
       'skill.originVersion': '来源 {ref} · v{version}',
       'source.tencent': '腾讯 SkillHub',
-      'discover.title': '发现技能',
-      'discover.body': '从社区技能源搜索并一键安装到本地目录。',
       'discover.source': '技能来源',
+      'discover.eyebrow': '技能排行榜',
       'discover.placeholder': '输入技能名或仓库，按回车搜索',
       'discover.githubLabel': '从 GitHub 安装',
       'discover.githubPlaceholder': 'owner/repo、owner/repo@分支，或粘贴 GitHub 链接',
       'discover.githubSubmit': '安装',
       'discover.searchLabel': '搜索技能',
-      'discover.popular': '浏览热门技能',
-      'discover.popularScope': '{source} · 热门技能',
       'discover.popularResults': '{count} 个热门技能',
       'discover.results': '{count} 个搜索结果',
       'discover.queryScope': '{source} · 关键词：{query}',
-      'discover.idle.title': '从技能来源开始浏览',
-      'discover.idle.body': '在 skills.sh 或腾讯 SkillHub 中搜索技能，一键安装到本地技能目录。',
       'discover.loading': '正在搜索技能…',
       'discover.empty.title': '没有匹配的技能',
       'discover.empty.body': '换个关键词，或切换到另一个技能来源。',
@@ -227,13 +222,13 @@ window.__ModuleLoader__.load({
       'discover.install': '安装',
       'discover.installAria': '安装：{name}',
       'discover.installBlockedAria': '无法安装 {name}：{reason}',
-      'discover.notInstallable': '暂不支持直接安装',
+      'discover.notInstallable': '不可安装',
       'discover.installing': '正在安装…',
       'discover.installed': '已安装',
       'discover.version': 'v{version}',
       'discover.updated': '更新于 {date}',
-      'discover.installsUnit': '次安装',
-      'discover.columnRank': '排名',
+      'discover.installsExact': '{count} 次安装',
+      'discover.columnRank': '#',
       'discover.columnSkill': '技能',
       'discover.columnInstalls': '安装量',
       'discover.note.suggestions': '当前展示热门技能',
@@ -544,21 +539,16 @@ window.__ModuleLoader__.load({
       'skill.origin': 'From {ref}',
       'skill.originVersion': 'From {ref} · v{version}',
       'source.tencent': 'Tencent SkillHub',
-      'discover.title': 'Discover skills',
-      'discover.body': 'Search community catalogs and install directly into your local skills directory.',
       'discover.source': 'Skill source',
+      'discover.eyebrow': 'SKILLS LEADERBOARD',
       'discover.placeholder': 'Skill name or repo, then Enter',
       'discover.githubLabel': 'Install from GitHub',
       'discover.githubPlaceholder': 'owner/repo, owner/repo@branch, or a GitHub link',
       'discover.githubSubmit': 'Install',
       'discover.searchLabel': 'Search skills',
-      'discover.popular': 'Browse popular skills',
-      'discover.popularScope': '{source} · Popular skills',
       'discover.popularResults': '{count} popular skills',
       'discover.results': '{count} search results',
       'discover.queryScope': '{source} · “{query}”',
-      'discover.idle.title': 'Browse a skill source',
-      'discover.idle.body': 'Search skills.sh or Tencent SkillHub and install directly into your local skills directory.',
       'discover.loading': 'Searching skills…',
       'discover.empty.title': 'No matching skills',
       'discover.empty.body': 'Try another keyword, or switch to the other source.',
@@ -569,13 +559,13 @@ window.__ModuleLoader__.load({
       'discover.install': 'Install',
       'discover.installAria': 'Install: {name}',
       'discover.installBlockedAria': 'Cannot install {name}: {reason}',
-      'discover.notInstallable': 'Not directly installable',
+      'discover.notInstallable': 'Not installable',
       'discover.installing': 'Installing…',
       'discover.installed': 'Installed',
       'discover.version': 'v{version}',
       'discover.updated': 'Updated {date}',
-      'discover.installsUnit': 'installs',
-      'discover.columnRank': 'Rank',
+      'discover.installsExact': '{count} installs',
+      'discover.columnRank': '#',
       'discover.columnSkill': 'Skill',
       'discover.columnInstalls': 'Installs',
       'discover.note.suggestions': 'Showing popular skills',
@@ -1004,31 +994,50 @@ window.__ModuleLoader__.load({
 .skd-previewSkelTree{display:flex;flex-direction:column;gap:10px;padding:8px 14px 16px}
 .skd-previewSkelDoc{display:flex;flex-direction:column;gap:12px;max-width:72ch;margin:0 auto;padding:24px 28px;width:100%}
 
-.skd-searchRow{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:14px;background:var(--skd-surface);border:1px solid var(--skd-line);border-radius:var(--skd-radius)}
-.skd-sourceField{display:flex;flex-direction:column;flex:none}
-.skd-searchRow>.skd-button{min-height:36px}
-.skd-rankHead{display:grid;grid-template-columns:2.25rem minmax(0,1fr) 9.5rem 6.5rem;gap:0 16px;padding:0 16px 6px;color:var(--skd-muted);font-size:.6875rem;font-weight:500}
+.skd-discoverHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.skd-eyebrow{margin:0;color:var(--skd-muted);font-family:var(--skd-mono);font-size:.75rem;font-weight:500;letter-spacing:.08em;line-height:1.4;text-transform:uppercase}
+.skd-rankCount{color:var(--skd-muted);font-size:.6875rem;line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap}
+.skd-searchBlock{display:flex;flex-direction:column;gap:4px;min-width:0}
+.skd-searchLabel{display:block;color:var(--skd-muted);font-family:var(--skd-mono);font-size:.6875rem;letter-spacing:.06em;line-height:1.4}
+.skd-searchLine{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--skd-control-line);transition:border-color .15s var(--skd-ease)}
+.skd-searchLine:focus-within{border-bottom-color:var(--skd-accent)}
+.skd-searchLine>svg{flex:none;color:var(--skd-subtle)}
+.skd-searchInput{flex:1;min-width:0;min-height:42px;padding:6px 0;border:0;border-radius:0;background:none;color:var(--skd-fg);font:inherit;font-size:.9375rem;line-height:1.5}
+.skd-searchInput:focus,.skd-searchInput:focus-visible{outline:none}
+.skd-searchInput::placeholder{color:var(--skd-subtle)}
+.skd-searchSubmit{flex:none;color:var(--skd-muted);font-size:.75rem}
+.skd-discoverBar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 16px}
+.skd-discover .skd-segmented{padding:0;border:0;border-radius:0;background:none;gap:18px;overflow:visible}
+.skd-discover .skd-segment{position:relative;min-height:32px;padding:0 0 8px;border:0;border-radius:0;background:none;color:var(--skd-muted);font-size:.8125rem;font-weight:500}
+.skd-discover .skd-segment::after{content:"";position:absolute;inset:auto 0 0;height:2px;border-radius:2px 2px 0 0;background:var(--skd-accent);opacity:0}
+.skd-discover .skd-segment[data-active]{border:0;background:none;color:var(--skd-fg);font-weight:600;box-shadow:none}
+.skd-discover .skd-segment[data-active]::after{opacity:1}
+.skd-discover .skd-segmentDot{display:none}
+.skd-githubToggle{flex:none;color:var(--skd-muted);font-size:.75rem}
+.skd-githubForm{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.skd-githubForm .skd-input{flex:1;min-inline-size:12rem}
+.skd-rankTable{display:flex;flex-direction:column;min-width:0}
+.skd-rankHead{display:grid;grid-template-columns:2rem minmax(0,1fr) 6.5rem 5rem;gap:0 20px;padding:0 8px 6px;color:var(--skd-muted);font-family:var(--skd-mono);font-size:.6875rem;letter-spacing:.06em;line-height:1.4}
 .skd-rankHead span:nth-child(1),.skd-rankHead span:nth-child(3){text-align:end}
-.skd-rankList{margin:0;padding:0;list-style:none;border:1px solid var(--skd-line);border-radius:var(--skd-radius);overflow:hidden;background:var(--skd-bg)}
-.skd-rankItem{position:relative;display:grid;grid-template-columns:2.25rem minmax(0,1fr) 9.5rem 6.5rem;gap:0 16px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--skd-line);transition:background-color .15s var(--skd-ease)}
-.skd-rankList>li:last-child{border-bottom:0}
-.skd-rankNo{justify-self:end;align-self:start;padding-block-start:2px;color:var(--skd-muted);font-size:.75rem;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.skd-rankList{margin:0;padding:0;list-style:none}
+.skd-rankItem{position:relative;display:grid;grid-template-columns:2rem minmax(0,1fr) 6.5rem 5rem;gap:0 20px;align-items:center;padding:13px 8px;border-block-end:1px solid var(--skd-line);transition:background-color .15s var(--skd-ease)}
+.skd-rankList>li:last-child .skd-rankItem{border-block-end:0}
+.skd-rankNo{color:var(--skd-muted);font-size:.8125rem;line-height:1.5;font-variant-numeric:tabular-nums}
 .skd-rankItem[data-top] .skd-rankNo{color:var(--skd-fg);font-weight:600}
 .skd-rankMain{display:flex;flex-direction:column;gap:3px;min-width:0}
-.skd-rankTitle{display:flex;align-items:baseline;gap:8px;min-width:0}
-.skd-rankName{margin:0;font-size:.875rem;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
+.skd-rankTitle{display:flex;align-items:baseline;gap:10px;min-width:0}
+.skd-rankName{flex:none;margin:0;min-width:0;font-size:.9375rem;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
 .skd-rankTitle .skd-nameButton::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.skd-rankRepo{min-width:0;color:var(--skd-muted);font-family:var(--skd-mono);font-size:.6875rem;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .skd-rankVersion{flex:none;color:var(--skd-muted);font-size:.6875rem;line-height:1.45}
 .skd-rankDesc{margin:0;max-width:90ch;color:var(--skd-muted);font-size:.8125rem;line-height:1.55;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:1;line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
-.skd-rankMeta{display:flex;align-items:baseline;gap:10px;min-width:0}
-.skd-rankMeta .skd-micro{white-space:nowrap}
-.skd-rankInstalls{display:flex;align-items:baseline;justify-content:flex-end;gap:4px;text-align:end;white-space:nowrap}
-.skd-rankInstalls b{font-size:.8125rem;line-height:1.45;font-weight:500;font-variant-numeric:tabular-nums}
-.skd-rankInstalls[data-empty] b,.skd-rankInstalls[data-empty]{color:var(--skd-muted);font-weight:400}
-.skd-rankUnit{color:var(--skd-muted);font-size:.6875rem}
-.skd-rankAction{position:relative;z-index:1;justify-self:end}
-.skd-rankItem .skd-nameButton{overflow-wrap:anywhere}
-.skd-slug{min-width:0;max-width:100%;color:var(--skd-muted);font-size:.6875rem;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.skd-rankInstalls{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:0;text-align:end}
+.skd-rankInstalls b{font-size:.8125rem;line-height:1.45;font-weight:500;font-variant-numeric:tabular-nums;color:var(--skd-fg)}
+.skd-rankUpdated{color:var(--skd-muted);font-size:.6875rem;line-height:1.4;white-space:nowrap}
+.skd-rankAction{position:relative;z-index:1;display:flex;align-items:center;justify-content:flex-end;min-width:0}
+.skd-rankActionButton{min-height:auto;padding:2px 4px;border:0;background:none;color:var(--skd-accent);font-size:.8125rem;font-weight:500}
+.skd-rankDone,.skd-rankBlocked{color:var(--skd-muted);font-size:.75rem;line-height:1.45;white-space:nowrap}
+.skd-rankBlocked{color:var(--skd-muted)}
 
 .skd-periodControls{display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;gap:12px}
 .skd-periodField{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-inline-size:0;font-size:.75rem;color:var(--skd-muted)}
@@ -1214,12 +1223,14 @@ window.__ModuleLoader__.load({
   .skd-switchGroup{flex:1;max-width:220px;gap:6px}
   .skd-switchControl{min-block-size:40px}
   .skd-rankHead{display:none}
-  .skd-rankItem{grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;padding:12px}
-  .skd-rankNo{justify-self:start}
-  .skd-rankInstalls{grid-column:2;justify-self:start}
-  .skd-rankAction{grid-column:3;grid-row:1 / span 3;align-self:center}
-  .skd-searchRow{display:grid;grid-template-columns:minmax(0,1fr) auto}
-  .skd-searchRow>.skd-sourceField{grid-column:1 / -1}
+  .skd-rankItem{grid-template-columns:1.75rem minmax(0,1fr) auto;grid-template-rows:auto auto;gap:2px 12px;padding:12px 4px}
+  .skd-rankNo{grid-column:1;grid-row:1}
+  .skd-rankMain{grid-column:2;grid-row:1 / span 2}
+  .skd-rankTitle{flex-wrap:wrap;row-gap:2px}
+  .skd-rankInstalls{grid-column:3;grid-row:1}
+  .skd-rankAction{grid-column:3;grid-row:2;align-self:center;min-block-size:40px}
+  .skd-rankDesc{-webkit-line-clamp:2;line-clamp:2}
+  .skd-githubForm{flex-direction:column;align-items:stretch}
   .skd-stats{grid-template-columns:minmax(0,1fr)}
   .skd-periodControls>.skd-periodField{flex:1 1 8rem}
   .skd-periodControls>.skd-periodField:first-child,.skd-periodRange{flex-basis:100%;text-align:start;margin:0}
@@ -1231,6 +1242,7 @@ window.__ModuleLoader__.load({
 }
 @media (pointer:coarse){
   .skd-switchControl{min-block-size:44px}
+  .skd-searchSubmit{min-block-size:40px}
 }
 @media (max-width:700px){
   .skd-updateDialog{inline-size:calc(100vw - 16px);max-block-size:calc(100dvh - 16px);border-radius:var(--skd-radius)}
@@ -1258,6 +1270,9 @@ window.__ModuleLoader__.load({
   .skd-button[data-variant=primary]{background:ButtonFace;color:ButtonText;border-color:ButtonText}
   .skd-tab[aria-selected=true]{border-bottom:2px solid Highlight}
   .skd-segment[data-active]{border-color:Highlight;background:Highlight;color:HighlightText}
+  .skd-discover .skd-segment[data-active]{border-color:transparent;background:none;color:Highlight}
+  .skd-discover .skd-segment[data-active]::after{background:Highlight}
+  .skd-rankItem[data-top] .skd-rankNo{color:CanvasText}
   .skd-segment[data-active] .skd-segmentDot{background:HighlightText;border-color:HighlightText}
   .skd-fileButton[aria-pressed=true]{outline:1px solid Highlight}
 }
@@ -1314,6 +1329,29 @@ window.__ModuleLoader__.load({
       const lang = typeof document === 'object' ? document.documentElement?.lang : undefined;
       try { return new Intl.NumberFormat(lang || undefined).format(countOf(value)); }
       catch { return String(countOf(value)); }
+    }
+
+    const COMPACT_FORMATTERS = new Map();
+    /**
+     * One short figure for a leaderboard column (`4.6M`, `457万`); the exact count stays in
+     * the cell's title. The formatter is cached per language so 20 rows share one instance.
+     */
+    function formatCompactNumber(value) {
+      const count = countOf(value);
+      if (count === 0) return '—';
+      const lang = typeof document === 'object' && document.documentElement !== null
+        ? textOf(document.documentElement.lang) : '';
+      let formatter = COMPACT_FORMATTERS.get(lang);
+      if (formatter === undefined) {
+        try {
+          formatter = new Intl.NumberFormat(lang === '' ? undefined : lang, { notation: 'compact', maximumFractionDigits: 1 });
+        } catch {
+          formatter = null;
+        }
+        COMPACT_FORMATTERS.set(lang, formatter);
+      }
+      if (formatter === null) return formatNumber(count);
+      try { return formatter.format(count); } catch { return formatNumber(count); }
     }
 
     const FORMATTERS = new Map();
@@ -2367,7 +2405,7 @@ window.__ModuleLoader__.load({
     }
 
     /** Segmented single-choice control: the agent filter and the discover source both use it. */
-    function Segmented({ items, value, label, onChange }) {
+    function Segmented({ items, value, label, appearance, onChange }) {
       const buttons = useRef([]);
       const move = (event, index) => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
@@ -2381,7 +2419,7 @@ window.__ModuleLoader__.load({
         onChange(item.id);
         buttons.current[item.at]?.focus?.();
       };
-      return el('div', { className: 'skd-segmented', role: 'radiogroup', 'aria-label': label },
+      return el('div', { className: 'skd-segmented', role: 'radiogroup', 'aria-label': label, 'data-appearance': appearance },
         items.map((item, index) => el(Button, {
           key: item.id,
           type: 'button',
@@ -3204,11 +3242,11 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * One discover result with its one-click install. The heading is the display title
-     * when the source sends one (Tencent sends a Chinese name), and the install identity
-     * (`name`, the kebab slug) always appears as the mono sub-label, so a row can never
-     * hide what would actually be installed. `memoKey` is read by memo's comparison only:
-     * the translator's identity survives a language switch, and the key changes then.
+     * One leaderboard row: rank, identity, description, a compact install count, and one
+     * quiet action. The name button is the row's preview target, and the action sits above
+     * that overlay so installing never opens the preview. `memoKey` is read by memo's
+     * comparison only: the translator's identity survives a language switch, and the key
+     * changes then.
      */
     function DiscoverRowBase({ item, t, rank, installing, writesLocked, onInstall, onPreview }) {
       const slug = textOf(item?.name);
@@ -3219,56 +3257,52 @@ window.__ModuleLoader__.load({
       const updatedAt = textOf(item?.updatedAt);
       const installs = countOf(item?.installs);
       const installed = item?.installed === true;
-      // Some entries cannot be installed at all (a domain-like skills.sh source is not
-      // "owner/repo"). The Host says so before the click; the button carries that reason
-      // instead of letting the install fail. A Host that sends no flag stays installable.
+      // A source that cannot install (a domain-like skills.sh entry) says so before the click.
       const blocked = item?.installable === false;
       const reason = textOf(item?.installableReason) !== '' ? textOf(item.installableReason) : t('discover.notInstallable');
-      const buttonLabel = installed || installing
-        ? t(installed ? 'discover.installed' : 'discover.installing') + ' · ' + heading
-        : blocked ? t('discover.installBlockedAria', { name: heading, reason })
-          : t('discover.installAria', { name: heading });
+      // A reference or slug is repeated only when it adds something to the heading.
+      const showRef = ref !== '' && ref !== heading;
+      const showSlug = slug !== '' && slug !== heading && slug !== ref;
+      const countTitle = installs > 0 ? t('discover.installsExact', { count: formatNumber(installs) }) : undefined;
       return el('li', { className: 'skd-rankItem', 'data-top': rank <= 3 ? '' : undefined },
-        el('span', { className: 'skd-rankNo', 'aria-hidden': true }, String(rank).padStart(2, '0')),
+        el('span', { className: 'skd-rankNo', 'aria-hidden': true }, String(rank)),
         el('div', { className: 'skd-rankMain' },
           el('div', { className: 'skd-rankTitle' },
             el('h3', { className: 'skd-rankName' }, el(Button, {
               className: 'skd-nameButton', title: t('preview.open', { name: heading }),
               'aria-label': t('preview.open', { name: heading }), onClick: () => onPreview(item),
             }, heading)),
-            version !== '' && el('span', { className: 'skd-rankVersion' }, t('discover.version', { version })),
-          ),
-          description !== '' && el('p', { className: 'skd-rankDesc', title: description }, description),
-          blocked && el('p', { className: 'skd-noteLine' }, reason),
-          (ref !== '' || slug !== '' || updatedAt !== '') && el('div', { className: 'skd-rankMeta' },
-            ref !== '' && el('span', { className: 'skd-slug', title: ref }, ref),
-            slug !== '' && slug !== ref && el('span', { className: 'skd-slug', title: slug }, slug),
-            updatedAt !== '' && el('span', { className: 'skd-micro' }, t('discover.updated', { date: updatedAt })),
-          ),
-        ),
-        el('div', { className: 'skd-rankInstalls', 'data-empty': installs > 0 ? undefined : '' },
-          installs > 0
-            ? [
-              el('b', { key: 'count' }, formatNumber(installs)),
-              el('span', { key: 'unit', className: 'skd-rankUnit' }, ' ' + t('discover.installsUnit')),
-            ]
-            : '—',
-        ),
-        el('div', { className: 'skd-rankAction' }, el(Button, {
-          type: 'button', className: 'skd-button',
-          'data-variant': 'outline',
-          'data-done': installed ? '' : undefined,
-          'aria-label': buttonLabel, 'aria-busy': installing || undefined,
-          title: blocked ? buttonLabel : undefined,
-          disabled: installed || blocked || writesLocked,
-          onClick: () => onInstall(item),
-        }, !installed && !installing && !blocked && el(Glyph, { name: 'plus', size: 14 }),
-        installed ? t('discover.installed') : installing ? t('discover.installing') : t('discover.install'))),
+            showRef && el('span', { className: 'skd-rankRepo', title: ref }, ref),
+            showSlug && el('span', { className: 'skd-rankRepo', title: slug }, slug),
+            version !== '' && el('span', { className: 'skd-rankVersion' }, t('discover.version', { version }))),
+          description !== '' && el('p', { className: 'skd-rankDesc', title: description }, description)),
+        el('div', { className: 'skd-rankInstalls' },
+          el('b', { title: countTitle }, formatCompactNumber(installs)),
+          updatedAt !== '' && el('span', { className: 'skd-rankUpdated' }, t('discover.updated', { date: updatedAt }))),
+        el('div', { className: 'skd-rankAction' },
+          installed ? el('span', { className: 'skd-rankDone' }, '✓ ' + t('discover.installed'))
+            : installing ? el(Button, {
+              type: 'button', className: 'skd-button skd-rankActionButton', 'data-variant': 'text',
+              disabled: true, 'aria-busy': true,
+            }, t('discover.installing'))
+              : blocked ? el('span', {
+                className: 'skd-rankBlocked', title: reason,
+                'aria-label': t('discover.installBlockedAria', { name: heading, reason }),
+              }, t('discover.notInstallable'))
+                : el(Button, {
+                  type: 'button', className: 'skd-button skd-rankActionButton', 'data-variant': 'text',
+                  'aria-label': t('discover.installAria', { name: heading }),
+                  disabled: writesLocked === true,
+                  onClick: () => onInstall(item),
+                }, '+ ' + t('discover.install'))),
       );
     }
     const DiscoverRow = memo(DiscoverRowBase);
 
-    /** Discover: pick a source, search it, install a result; every state is explicit. */
+    /**
+     * Discover: one quiet leaderboard per source. The tab loads its own popular list on
+     * first entry, so there is no idle card between the user and the results.
+     */
     function DiscoverTab(props) {
       const { t, discover, sources, queryDraft, onDraft, onSearch, onRetry, onSelectSource, onInstall, onPreview, pending } = props;
       const items = Array.isArray(discover.items) ? discover.items : [];
@@ -3277,45 +3311,53 @@ window.__ModuleLoader__.load({
       const other = sources.find((source) => source.id !== discover.source && source.disabled === false);
       const sourceLabel = sources.find((source) => source.id === discover.source)?.label ?? textOf(discover.source);
       const submittedQuery = textOf(discover.query);
-      const resultScope = submittedQuery !== ''
-        ? t('discover.queryScope', { source: sourceLabel, query: submittedQuery })
-        : sourceLabel;
+      const submitted = submittedQuery !== '';
+      const ready = discover.status === 'ready';
+      // An idle source is a load in flight: the page effect starts it on first entry.
+      const loading = discover.status === 'loading' || discover.status === 'idle';
+      const usable = sources.some((source) => source.disabled === false);
+      const showHead = usable;
       const installingName = pending !== null && pending.kind === 'install' ? textOf(pending.target) : '';
       const searchId = 'skd-discover-query-' + useId();
       const githubId = 'skd-discover-github-' + useId();
+      const githubFormId = githubId + '-form';
+      const [githubOpen, setGithubOpen] = useState(false);
       const [githubDraft, setGithubDraft] = useState('');
       const installOne = useCallback((entry) => onInstall(entry, discover.source), [onInstall, discover.source]);
       const previewOne = useCallback((entry) => onPreview({ ...entry, source: discover.source }), [onPreview, discover.source]);
-      const popular = submittedQuery === '';
       const submitGithub = () => {
-        const ref = githubDraft.trim();
-        if (ref === '' || pending !== null) return;
-        void Promise.resolve(onInstall({ ref }, '')).then((ok) => { if (ok === true) setGithubDraft(''); });
+        const reference = githubDraft.trim();
+        if (reference === '' || pending !== null) return;
+        void Promise.resolve(onInstall({ ref: reference }, '')).then((ok) => { if (ok === true) setGithubDraft(''); });
       };
 
       let body;
-      if (discover.status === 'loading') {
-        body = el('ol', { className: 'skd-rankList', role: 'status', 'aria-busy': true, 'aria-label': t('discover.loading') },
-          [0, 1, 2, 3, 4, 5, 6, 7].map((index) => el('li', { key: index, className: 'skd-rankItem', 'aria-hidden': true },
-            el('span', { className: 'skd-skelBlock', style: { height: '12px', width: '18px', justifySelf: 'end' } }),
-            el('div', { className: 'skd-rankMain' },
-              el('span', { className: 'skd-skelBlock', style: { height: '15px', width: index % 2 === 0 ? '41%' : '33%' } }),
-              el('span', { className: 'skd-skelBlock', style: { height: '13px', width: index % 2 === 0 ? '88%' : '72%' } }),
-              el('span', { className: 'skd-skelBlock', style: { height: '12px', width: '26%' } }),
-            ),
-            el('span', { className: 'skd-skelBlock', style: { height: '14px', width: '68px', justifySelf: 'end' } }),
-            el('span', { className: 'skd-skelBlock', style: { height: '30px', width: '76px', justifySelf: 'end' } }),
-          )),
-        );
+      if (ready) {
+        body = items.length === 0
+          ? el('div', { className: 'skd-state' },
+            el('h3', { className: 'skd-stateTitle' }, t('discover.empty.title')),
+            el('p', { className: 'skd-stateBody' }, t('discover.empty.body')))
+          : el('ol', { className: 'skd-rankList', role: 'list' }, items.map((item, index) => {
+            const key = textOf(item?.id) !== '' ? textOf(item.id) : textOf(item?.name);
+            return el(DiscoverRow, {
+              key,
+              item,
+              t,
+              rank: index + 1,
+              memoKey: t('tab.discover'),
+              installing: installingName !== '' && textOf(item?.name) === installingName,
+              writesLocked: pending !== null,
+              onInstall: installOne,
+              onPreview: previewOne,
+            });
+          }));
       } else if (discover.status === 'error') {
         body = el('div', { className: 'skd-state', role: 'alert' },
           el('h3', { className: 'skd-stateTitle' }, t('discover.error.title')),
           el('p', { className: 'skd-stateBody' },
             error !== null && error.offline === true
               ? t('status.offlineInline')
-              : describeFailure(error?.code ?? null, error?.message ?? null, t),
-          ),
-          el('p', { className: 'skd-stateBody' }, resultScope),
+              : describeFailure(error?.code ?? null, error?.message ?? null, t)),
           el('div', { className: 'skd-stateActions' },
             other !== undefined && el(Button, {
               type: 'button',
@@ -3326,59 +3368,56 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'skd-button',
               onClick: onRetry,
-            }, t('action.retry')),
-          ),
+            }, t('action.retry'))),
         );
-      } else if (discover.status === 'ready' && items.length === 0) {
-        body = el('div', { className: 'skd-state' },
-          el('h3', { className: 'skd-stateTitle' }, t('discover.empty.title')),
-          el('p', { className: 'skd-stateBody' }, t('discover.empty.body')),
-        );
-      } else if (discover.status === 'ready') {
-        body = el('ol', { className: 'skd-rankList', role: 'list' }, items.map((item, index) => {
-          const key = textOf(item?.id) !== '' ? textOf(item.id) : textOf(item?.name);
-          return el(DiscoverRow, {
-            key,
-            item,
-            t,
-            rank: index + 1,
-            memoKey: t('tab.discover'),
-            installing: installingName !== '' && textOf(item?.name) === installingName,
-            writesLocked: pending !== null,
-            onInstall: installOne,
-            onPreview: previewOne,
-          });
-        }));
-      } else if (!sources.some((source) => !source.disabled)) {
+      } else if (usable === false) {
         body = el('div', { className: 'skd-state' },
           el('h3', { className: 'skd-stateTitle' }, t('discover.unavailableTitle')),
           el('p', { className: 'skd-stateBody' }, t('discover.unavailableBody')),
         );
       } else {
-        body = el('div', { className: 'skd-state' },
-          el('span', { className: 'skd-stateIcon' }, el(Glyph, { name: 'search', size: 24 })),
-          el('h3', { className: 'skd-stateTitle' }, t('discover.idle.title')),
-          el('p', { className: 'skd-stateBody' }, t('discover.idle.body')),
-          el('div', { className: 'skd-stateActions' }, el(Button, {
-            type: 'button', className: 'skd-button', disabled: discover.source === null,
-            onClick: () => onSearch(''),
-          }, t('discover.popular'))),
-        );
+        body = el('ol', { className: 'skd-rankList', role: 'status', 'aria-busy': true, 'aria-label': t('discover.loading') },
+          [0, 1, 2, 3, 4, 5, 6, 7].map((index) => el('li', { key: index, className: 'skd-rankItem', 'aria-hidden': true },
+            el('span', { className: 'skd-skelBlock', style: { height: '12px', width: '14px' } }),
+            el('div', { className: 'skd-rankMain' },
+              el('span', { className: 'skd-skelBlock', style: { height: '15px', width: index % 2 === 0 ? '34%' : '28%' } }),
+              el('span', { className: 'skd-skelBlock', style: { height: '13px', width: index % 2 === 0 ? '82%' : '66%' } })),
+            el('span', { className: 'skd-skelBlock', style: { height: '14px', width: '52px', justifySelf: 'end' } }),
+            el('span', { className: 'skd-skelBlock', style: { height: '14px', width: '48px', justifySelf: 'end' } }))));
       }
 
-      return el('div', { className: 'skd-panel' },
-        el(SectionHeading, { title: t('discover.title'), body: t('discover.body') }),
-        el('search', { 'aria-label': t('discover.searchLabel') },
-          el('form', {
-            className: 'skd-searchRow', action: ROUTE_DISCOVER, method: 'post', 'aria-label': t('discover.searchLabel'),
-            onSubmit: (event) => {
-              event.preventDefault();
-              if (discover.source !== null && discover.status !== 'loading') onSearch();
+      return el('div', { className: 'skd-panel skd-discover' },
+        el('div', { className: 'skd-discoverHead' },
+          el('h2', { className: 'skd-eyebrow' }, t('discover.eyebrow')),
+          ready && el('span', { className: 'skd-rankCount', role: 'status' },
+            t(submitted ? 'discover.results' : 'discover.popularResults', { count: items.length }))),
+        el('div', { className: 'skd-searchBlock' },
+          el('label', { className: 'skd-searchLabel', htmlFor: searchId }, t('discover.searchLabel')),
+          el('search', { 'aria-label': t('discover.searchLabel') },
+            el('form', {
+              className: 'skd-searchLine', action: ROUTE_DISCOVER, method: 'post', 'aria-label': t('discover.searchLabel'),
+              onSubmit: (event) => {
+                event.preventDefault();
+                if (discover.source !== null && discover.status !== 'loading') onSearch();
+              },
             },
-          },
-          sources.length > 0 && el('div', { className: 'skd-sourceField' },
-            el('span', { className: 'skd-fieldLabel' }, t('discover.source')),
-            el(Segmented, {
+            el(Glyph, { name: 'search', size: 16 }),
+            el(Input, {
+              id: searchId, name: 'query', className: 'skd-searchInput', type: 'search', value: queryDraft,
+              placeholder: t('discover.placeholder'), autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false, enterKeyHint: 'search',
+              disabled: discover.source === null,
+              onChange: (event) => onDraft(event.target.value),
+              onKeyDown: (event) => {
+                // Let normal Enter use native form submission; suppress only IME confirmation.
+                if (event.key === 'Enter' && (event.nativeEvent?.isComposing || event.nativeEvent?.keyCode === 229)) event.preventDefault();
+              },
+            }),
+            el(Button, {
+              type: 'submit', className: 'skd-button skd-searchSubmit', 'data-variant': 'text',
+              disabled: discover.source === null || discover.status === 'loading',
+            }, t('action.search'))))),
+        showHead && el('div', { className: 'skd-discoverBar' },
+          sources.length > 0 && el(Segmented, {
             items: sources.map((source) => ({
               id: source.id,
               label: source.label,
@@ -3387,59 +3426,43 @@ window.__ModuleLoader__.load({
             })),
             value: discover.source,
             label: t('discover.source'),
+            appearance: 'underline',
             onChange: onSelectSource,
-          })),
-          el(Input, { type: 'hidden', name: 'source', value: textOf(discover.source) }),
-          el('div', { className: 'skd-searchField' },
-            el('label', { className: 'skd-fieldLabel', htmlFor: searchId }, t('discover.searchLabel')),
-            el('div', { className: 'skd-searchBox' }, el(Glyph, { name: 'search' }), el(Input, {
-              id: searchId, name: 'query', className: 'skd-input', type: 'search', value: queryDraft,
-              placeholder: t('discover.placeholder'), autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false, enterKeyHint: 'search',
-              disabled: discover.source === null,
-              onChange: (event) => onDraft(event.target.value),
-              onKeyDown: (event) => {
-                // Let normal Enter use native form submission; suppress only IME confirmation.
-                if (event.key === 'Enter' && (event.nativeEvent?.isComposing || event.nativeEvent?.keyCode === 229)) event.preventDefault();
-              },
-            }))),
+          }),
           el(Button, {
-            type: 'submit', className: 'skd-button', 'data-variant': 'primary',
-            disabled: discover.source === null || discover.status === 'loading',
-          }, t('action.search')),
-        )),
-        // A repository is not searchable, so GitHub installs use one reference field of their own.
-        el('form', {
-          className: 'skd-searchRow', action: ROUTE_ACTION, method: 'post', 'aria-label': t('discover.githubLabel'),
+            type: 'button', className: 'skd-button skd-githubToggle', 'data-variant': 'text',
+            'aria-expanded': githubOpen, 'aria-controls': githubFormId,
+            onClick: () => setGithubOpen((value) => !value),
+          }, el(Glyph, { name: githubOpen ? 'minus' : 'plus', size: 14 }), t('discover.githubLabel'))),
+        // A repository is not searchable, so GitHub installs keep one reference field of their own.
+        githubOpen && el('form', {
+          className: 'skd-githubForm', id: githubFormId, action: ROUTE_ACTION, method: 'post',
+          'aria-label': t('discover.githubLabel'),
           onSubmit: (event) => { event.preventDefault(); submitGithub(); },
         },
-          el('div', { className: 'skd-searchField' },
-            el('label', { className: 'skd-fieldLabel', htmlFor: githubId }, t('discover.githubLabel')),
-            el(Input, {
-              id: githubId, name: 'ref', className: 'skd-input', type: 'text', value: githubDraft,
-              placeholder: t('discover.githubPlaceholder'), autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false,
-              onChange: (event) => setGithubDraft(event.target.value),
-              onKeyDown: (event) => {
-                // Let normal Enter use native form submission; suppress only IME confirmation.
-                if (event.key === 'Enter' && (event.nativeEvent?.isComposing || event.nativeEvent?.keyCode === 229)) event.preventDefault();
-              },
-            })),
+          el('label', { className: 'skd-visuallyHidden', htmlFor: githubId }, t('discover.githubLabel')),
+          el(Input, {
+            id: githubId, name: 'ref', className: 'skd-input', type: 'text', value: githubDraft,
+            placeholder: t('discover.githubPlaceholder'), autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false,
+            onChange: (event) => setGithubDraft(event.target.value),
+            onKeyDown: (event) => {
+              if (event.key === 'Enter' && (event.nativeEvent?.isComposing || event.nativeEvent?.keyCode === 229)) event.preventDefault();
+            },
+          }),
           el(Button, {
             type: 'submit', className: 'skd-button', 'data-variant': 'primary',
             disabled: githubDraft.trim() === '' || pending !== null,
-          }, t('discover.githubSubmit')),
-        ),
-        discover.status === 'ready' && el('div', { className: 'skd-resultLine skd-discoverResults', role: 'status' },
-          el('span', null, popular ? t('discover.popularScope', { source: sourceLabel }) : resultScope),
-          el('span', null, t(popular ? 'discover.popularResults' : 'discover.results', { count: items.length }))),
-        // A Host hint about how these results were chosen (an empty query falls back to a listing);
-        // the popular header already says that, so keep the note for actual searches only.
-        discover.status === 'ready' && note !== '' && popular === false && el('p', { className: 'skd-noteLine', role: 'note' }, note),
-        discover.status === 'ready' && items.length > 0 && el('div', { className: 'skd-rankHead', 'aria-hidden': true },
-          el('span', null, t('discover.columnRank')),
-          el('span', null, t('discover.columnSkill')),
-          el('span', null, t('discover.columnInstalls')),
-          el('span')),
-        body,
+          }, t('discover.githubSubmit'))),
+        submitted && el('p', { className: 'skd-noteLine' }, t('discover.queryScope', { source: sourceLabel, query: submittedQuery })),
+        // The head already counts the popular listing, so the Host's hint stays for searches only.
+        ready && submitted && note !== '' && el('p', { className: 'skd-noteLine', role: 'note' }, note),
+        el('div', { className: 'skd-rankTable' },
+          showHead && el('div', { className: 'skd-rankHead', 'aria-hidden': true },
+            el('span', null, t('discover.columnRank')),
+            el('span', null, t('discover.columnSkill')),
+            el('span', null, t('discover.columnInstalls')),
+            el('span')),
+          body),
       );
     }
 
@@ -4341,6 +4364,14 @@ window.__ModuleLoader__.load({
         if (ready === undefined) return;
         selectSource(ready.id);
       }, [discover.source, sources, selectSource]);
+
+      // The hot list loads itself the first time Discover is shown; no idle card gates it.
+      useEffect(() => {
+        if (tab !== 'discover') return;
+        if (textOf(discover.source) === '') return;
+        if (discover.status !== 'idle') return;
+        void runDiscover(discover.source, '');
+      }, [tab, discover.source, discover.status, runDiscover]);
 
       // Row memo compares props, so these handlers must keep their identity across renders.
       const toggleInvocation = useCallback((skill, changes) => { void setInvocation(skill, changes); }, [setInvocation]);
