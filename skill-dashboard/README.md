@@ -20,9 +20,11 @@ It appears as **Skills Manager / 技能管理** in the Plugins page, adds a **Sk
 
 **Discover (发现).** Install skills from two public sources or directly from GitHub, proxied through the Host.
 
+- Opens straight into the selected source's hot list as a quiet leaderboard: a mono `#` / Skill / Installs head, hairline-separated rows, plain ranks (the first three in the foreground), a compact install count (`4.6M`, `457万`) with the exact figure in its tooltip, inline repository and version, a one-line description, and one quiet install action. Installed rows read a muted `✓ Installed`, and blocked rows a muted `Not installable` with the reason in the tooltip; neither is a disabled button.
+- One underlined search line with a text Search button replaces the boxed form; the source selector is underlined text tabs, and `Install from GitHub` is a quiet disclosure holding the direct-reference field.
 - **skills.sh.** Community skills directory indexing Git repositories. Entries install from `owner/repo` via `raw.githubusercontent.com`, with paths discovered through the GitHub tree API (cached 10 min).
 - **Tencent SkillHub** (`api.skillhub.cn`). Domestic source with Chinese titles, versions, download counts, and per-file raw downloads.
-- **Install from GitHub (从 GitHub 安装).** A direct reference field under the search form: `owner/repo`, `owner/repo@rev`, `owner/repo#skills/pdf`, a `/tree/<rev>/<path>` URL, or a `/blob/…/SKILL.md` URL. A repository holding several skills with no named path answers `subpath-required` with the candidates instead of guessing, and the installed record pins the exact commit the files came from.
+- **Install from GitHub (从 GitHub 安装).** One reference field inside that disclosure: `owner/repo`, `owner/repo@rev`, `owner/repo#skills/pdf`, a `/tree/<rev>/<path>` URL, or a `/blob/…/SKILL.md` URL. A repository holding several skills with no named path answers `subpath-required` with the candidates instead of guessing, and the installed record pins the exact commit the files came from.
 - Checks installed state against the live catalog union, and renders eight skeleton rows in the result list's grid while loading.
 - Stages installs outside every watched skill root, then moves them into pre-resolved `$DSH_AGENTS_HOME` (usually `~/.agents/skills`) with retries so file watchers never observe a half-written skill.
 
@@ -96,24 +98,20 @@ then reloading the page.
 - On the client, concurrent `refresh()` calls coalesce into one request, post-mutation updates
   use the authoritative response without a blind delayed double-refetch, and background refresh
   failures keep loaded UI mounted with an inline retry banner instead of blanking the page.
-- Update checks are on by default and read-only. The first successful load runs one background
-  check in chunks of four tracked skills (`check-updates`, 6 s per skill), reuses a recorded
-  result for six hours unless the user refreshes, and shares the 10-minute repository caches
-  across the skills of one repo; an archive source caches its download per URL for the same ten
-  minutes. One chunk may take a cold tree warm plus four bounded reads, so it alone gets a 25 s
-  request fence while every other route stays at 10 s; a chunk that still fails restarts the walk
-  once from the first skill without a record, and a second failure leaves `Check interrupted`
-  with the verdicts already on disk still shown. The installed tab keeps the result in the page
-  header: a compact “N updates available” pill (muted after Later, “Up to date” when nothing is
-  found, “Checking…” before the first result) opens a small popover with Update all (N), Common
-  only (M) for the available skills you have actually called, Show updates only (sets the status
-  filter to Update available), Check now, Later, and the Auto-update switch with Choose (N). The
-  apply loop stays sequential with row-by-row progress and one receipt. The Auto-update choice
-  stores `{ enabled, names }` in `localStorage`; the checkbox picker (select all, clear, done) lives
-  inside the same popover, and each finished check applies just the checked skills, with its own
-  receipt; nothing else is ever touched automatically. The status filter gains Update available
-  so the same rows can be isolated in the list. Checking never writes a skill tree or provenance;
-  an older Host without the action simply shows no update affordance.
+- Updates are manual and read-only until you choose them. A flat header trigger reads `N updates
+  available`, `Checking d/t`, `Updating d/t`, `Check interrupted`, `Up to date`, or `Check for
+  updates` on every tab, and opens one overlay. A check walks the Host in chunks of four tracked
+  skills (`check-updates`, always `refresh: true`, single-flight) and shows a determinate progress
+  bar, the current batch of names, and the running count of available updates; a chunk that fails
+  retries the same cursor once, and a second failure leaves `Check interrupted` with the partial
+  progress and the Host code. Review lists every available skill with a checkbox (all selected by
+  default), the changed-file count per row, Select all / Clear, Check again, and one primary
+  action: Update all (N) or Update selected (N). Apply is the same sequential `update` path with
+  one result per name, a bar that advances per name, a receipt, failed rows kept with their code,
+  and Retry failed (N), which re-applies exactly those names. Nothing starts on its own, and
+  closing the overlay never cancels a running check or update. The status filter gains Update
+  available so the same rows can be isolated in the list. Checking never writes a skill tree or
+  provenance; an older Host without the action shows an interrupted check.
 - The installed list paints 15 rows per animation frame with `aria-busy` until it is complete, and
   each row is memoized, so a large skill library never renders in one blocking task. The search
   input updates urgently while the filtered list reads a deferred value.
