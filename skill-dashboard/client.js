@@ -1003,7 +1003,7 @@ window.__ModuleLoader__.load({
 .skd-searchLine:focus-within{border-bottom-color:var(--skd-accent)}
 .skd-searchLine>svg{flex:none;color:var(--skd-subtle)}
 .skd-searchInput{flex:1;min-width:0;min-height:42px;padding:6px 0;border:0;border-radius:0;background:none;color:var(--skd-fg);font:inherit;font-size:.9375rem;line-height:1.5}
-.skd-searchInput:focus,.skd-searchInput:focus-visible{outline:none}
+.skd-searchInput:focus{outline:none}
 .skd-searchInput::placeholder{color:var(--skd-subtle)}
 .skd-searchSubmit{flex:none;color:var(--skd-muted);font-size:.75rem}
 .skd-discoverBar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 16px}
@@ -1177,6 +1177,7 @@ window.__ModuleLoader__.load({
 .skd-previewFooter>span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .skd-page :focus-visible,.skd-previewDialog :focus-visible{outline:2px solid var(--skd-accent);outline-offset:2px}
+.skd-searchInput:focus-visible{outline:2px solid var(--skd-accent);outline-offset:2px}
 .skd-page .skd-input:focus-visible,.skd-page .skd-select:focus-visible{outline-offset:1px}
 .skd-page .skd-menuItem:focus-visible,.skd-periodSkill:focus-visible,.skd-periodSort:focus-visible{outline-offset:-2px;border-radius:4px}
 
@@ -1229,6 +1230,8 @@ window.__ModuleLoader__.load({
   .skd-rankTitle{flex-wrap:wrap;row-gap:2px}
   .skd-rankInstalls{grid-column:3;grid-row:1}
   .skd-rankAction{grid-column:3;grid-row:2;align-self:center;min-block-size:40px}
+  .skd-discover .skd-segment,.skd-discover .skd-githubToggle,.skd-discover .skd-rankActionButton{min-block-size:40px;min-inline-size:40px}
+  .skd-discover .skd-rankActionButton{min-inline-size:44px}
   .skd-rankDesc{-webkit-line-clamp:2;line-clamp:2}
   .skd-githubForm{flex-direction:column;align-items:stretch}
   .skd-stats{grid-template-columns:minmax(0,1fr)}
@@ -1243,6 +1246,8 @@ window.__ModuleLoader__.load({
 @media (pointer:coarse){
   .skd-switchControl{min-block-size:44px}
   .skd-searchSubmit{min-block-size:40px}
+  .skd-discover .skd-segment,.skd-discover .skd-githubToggle,.skd-discover .skd-rankActionButton{min-block-size:40px;min-inline-size:40px}
+  .skd-discover .skd-rankActionButton{min-inline-size:44px}
 }
 @media (max-width:700px){
   .skd-updateDialog{inline-size:calc(100vw - 16px);max-block-size:calc(100dvh - 16px);border-radius:var(--skd-radius)}
@@ -3312,8 +3317,6 @@ window.__ModuleLoader__.load({
       const submittedQuery = textOf(discover.query);
       const submitted = submittedQuery !== '';
       const ready = discover.status === 'ready';
-      // An idle source is a load in flight: the page effect starts it on first entry.
-      const loading = discover.status === 'loading' || discover.status === 'idle';
       const usable = sources.some((source) => source.disabled === false);
       const showHead = usable;
       const installingName = pending !== null && pending.kind === 'install' ? textOf(pending.target) : '';
@@ -3449,7 +3452,7 @@ window.__ModuleLoader__.load({
             },
           }),
           el(Button, {
-            type: 'submit', className: 'skd-button', 'data-variant': 'primary',
+            type: 'submit', className: 'skd-button', 'data-variant': 'outline',
             disabled: githubDraft.trim() === '' || pending !== null,
           }, t('discover.githubSubmit'))),
         submitted && el('p', { className: 'skd-noteLine' }, t('discover.queryScope', { source: sourceLabel, query: submittedQuery })),
