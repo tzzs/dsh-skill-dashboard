@@ -57,14 +57,10 @@ window.__ModuleLoader__.load({
     function nextRowLimit(limit, total) {
       return Math.min(limit + ROW_BATCH, total);
     }
-    /** One check result stays authoritative this long; the panel auto-checks once per window. */
-    const UPDATES_TTL_MS = 6 * 60 * 60 * 1000;
     /** One check request covers this many tracked skills, so each route call stays inside the 10 s bound. */
     const UPDATE_CHECK_CHUNK = 4;
     /** A runaway name list must not lock the panel; one gesture applies the whole available set. */
     const UPDATE_APPLY_LIMIT = 500;
-    /** The window-level home of the opt-in auto-update choice; one key, one shape. */
-    const AUTO_UPDATE_KEY = 'dsh-skill-dashboard:auto-update';
 
     // ---------------------------------------------------------------- locale
     const zh = {
@@ -140,30 +136,38 @@ window.__ModuleLoader__.load({
       'updates.never': '尚未检查',
       'updates.pill': '可更新 {count}',
       'updates.pillChecking': '检查中 {done}/{total}',
-      'updates.pillLatest': '已是最新',
       'updates.pillCheckingStart': '检查中…',
+      'updates.pillApplying': '更新中 {done}/{total}',
+      'updates.pillLatest': '已是最新',
       'updates.pillInterrupted': '检查中断',
       'updates.pillNone': '检查更新',
+      'updates.eyebrow': 'SKILL UPDATES',
       'updates.panelTitle': '技能更新',
-      'updates.panelAvailable': '{count} 个技能可更新',
-      'updates.onlyAvailable': '只看可更新',
-      'updates.autoBack': '返回',
       'updates.interrupted': '检查中断，已完成 {done}/{total}，可再次检查',
       'updates.available': '可更新 {count} 个技能',
+      'updates.idleBody': '检查本机技能的上游版本。检查会读取网络，可能需要一些时间。',
+      'updates.noTrackedTitle': '没有可检查的技能',
+      'updates.noTrackedBody': '只有记录了来源的技能才能检查更新。',
+      'updates.checkingBatch': '正在检查 {names}',
+      'updates.checkingFound': '已发现 {count} 个可更新',
+      'updates.checkingHint': '关闭不会停止检查。',
+      'updates.applyingCurrent': '正在更新 {name}',
+      'updates.applyingHint': '关闭不会中断更新。',
+      'updates.selectAll': '全选',
+      'updates.selectNone': '清空',
+      'updates.selectedCount': '已选 {selected}/{total}',
+      'updates.filesChanged': '{count} 个文件',
       'updates.applyAll': '全部更新 ({count})',
-      'updates.applyCommon': '仅更新常用 ({count})',
+      'updates.applySelected': '更新选中 ({count})',
       'updates.applying': '正在更新 {done}/{total}',
-      'updates.dismiss': '稍后',
       'updates.applied': '已更新 {ok} 个技能，{failed} 个失败',
-      'updates.appliedAuto': '已自动更新 {ok} 个技能，{failed} 个失败',
-      'updates.autoToggle': '自动更新',
-      'updates.autoChoose': '选择 {count}',
-      'updates.autoPicker': '自动更新技能',
-      'updates.autoHint': '只自动更新勾选的技能，每次检查结束后执行一次。',
-      'updates.autoAll': '全选',
-      'updates.autoNone': '清空',
-      'updates.autoDone': '完成',
-      'updates.autoEmpty': '当前没有可勾选的更新。',
+      'updates.resultAll': '所有技能都是最新。',
+      'updates.checkAgain': '再次检查',
+      'updates.retryFailed': '重试失败项 ({count})',
+      'updates.rowWaiting': '等待',
+      'updates.rowApplying': '正在更新…',
+      'updates.rowUpdated': '已更新',
+      'updates.rowFailed': '更新失败 · {reason}',
       'skill.runtimesOne': '仅 {agent}',
       'skill.runtimesSome': '{count}/{total} 个 Agent',
       'skill.callsLabel': '调用',
@@ -474,30 +478,38 @@ window.__ModuleLoader__.load({
       'updates.never': 'Not checked yet',
       'updates.pill': '{count} to update',
       'updates.pillChecking': 'Checking {done}/{total}',
-      'updates.pillLatest': 'Up to date',
       'updates.pillCheckingStart': 'Checking…',
+      'updates.pillApplying': 'Updating {done}/{total}',
+      'updates.pillLatest': 'Up to date',
       'updates.pillInterrupted': 'Check interrupted',
       'updates.pillNone': 'Check for updates',
+      'updates.eyebrow': 'SKILL UPDATES',
       'updates.panelTitle': 'Skill updates',
-      'updates.panelAvailable': '{count} skills can be updated',
-      'updates.onlyAvailable': 'Show updates only',
-      'updates.autoBack': 'Back',
       'updates.interrupted': 'Check stopped after {done}/{total}; check again',
       'updates.available': '{count} updates available',
+      'updates.idleBody': 'Check the upstream version of each tracked skill. This reads the network and can take a while.',
+      'updates.noTrackedTitle': 'No skills to check',
+      'updates.noTrackedBody': 'Only skills with a recorded source can be checked.',
+      'updates.checkingBatch': 'Checking {names}',
+      'updates.checkingFound': '{count} updates found so far',
+      'updates.checkingHint': 'Closing this does not stop the check.',
+      'updates.applyingCurrent': 'Updating {name}',
+      'updates.applyingHint': 'Closing this does not stop the updates.',
+      'updates.selectAll': 'Select all',
+      'updates.selectNone': 'Clear',
+      'updates.selectedCount': '{selected}/{total} selected',
+      'updates.filesChanged': '{count} files',
       'updates.applyAll': 'Update all ({count})',
-      'updates.applyCommon': 'Common only ({count})',
+      'updates.applySelected': 'Update selected ({count})',
       'updates.applying': 'Updating {done}/{total}',
-      'updates.dismiss': 'Later',
       'updates.applied': 'Updated {ok} skills, {failed} failed',
-      'updates.appliedAuto': 'Auto-updated {ok} skills, {failed} failed',
-      'updates.autoToggle': 'Auto-update',
-      'updates.autoChoose': 'Choose {count}',
-      'updates.autoPicker': 'Auto-update skills',
-      'updates.autoHint': 'Only checked skills update automatically, once after each check.',
-      'updates.autoAll': 'Select all',
-      'updates.autoNone': 'Clear',
-      'updates.autoDone': 'Done',
-      'updates.autoEmpty': 'No updates to choose from right now.',
+      'updates.resultAll': 'Every skill is up to date.',
+      'updates.checkAgain': 'Check again',
+      'updates.retryFailed': 'Retry {count} failed',
+      'updates.rowWaiting': 'Waiting',
+      'updates.rowApplying': 'Updating…',
+      'updates.rowUpdated': 'Updated',
+      'updates.rowFailed': 'Update failed · {reason}',
       'skill.runtimesOne': '{agent} only',
       'skill.runtimesSome': '{count}/{total} agents',
       'skill.callsLabel': 'Calls',
@@ -814,32 +826,42 @@ window.__ModuleLoader__.load({
 .skd-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border:1px solid color-mix(in srgb,var(--skd-error) 28%,transparent);border-radius:var(--skd-radius);background:var(--skd-error-bg);color:var(--skd-error);font-size:.8125rem;line-height:1.5}
 .skd-banner .skd-button{min-height:28px;padding:3px 10px;font-size:.75rem}
 
-.skd-updateWrap{position:relative;flex:none}
-.skd-updatePill{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 11px;border:1px solid var(--skd-line);border-radius:999px;background:var(--skd-surface);color:var(--skd-muted);font:inherit;font-size:.75rem;line-height:1.4;white-space:nowrap;cursor:pointer;transition:border-color .15s var(--skd-ease),background-color .15s var(--skd-ease),color .15s var(--skd-ease)}
-.skd-updatePill[data-tone=accent]{border-color:color-mix(in srgb,var(--skd-accent) 34%,transparent);background:var(--skd-accent-bg);color:var(--skd-accent-fill);font-weight:600}
-.skd-updatePill[data-tone=error]{border-color:color-mix(in srgb,var(--skd-error) 30%,transparent);background:var(--skd-error-bg);color:var(--skd-error)}
-.skd-updateDot{flex:none;inline-size:7px;block-size:7px;border-radius:50%;background:var(--skd-success)}
-.skd-updateDot[data-tone=accent]{background:var(--skd-accent-fill)}
-.skd-updateDot[data-tone=error]{background:var(--skd-error)}
-.skd-updateDot[data-busy]{animation:skd-pulse 1.2s ease-in-out infinite}
-.skd-updatePanel:focus{outline:none}
-.skd-updatePanel{position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:min(360px,calc(100vw - 32px));padding:14px;border:1px solid var(--skd-control-line);border-radius:var(--skd-radius);background:var(--skd-overlay);box-shadow:0 14px 40px rgb(0 0 0 / .18);color:var(--skd-fg);font-size:.8125rem;line-height:1.5;text-align:start}
-.skd-updatePanelBody{display:flex;flex-direction:column;gap:10px}
-.skd-updatePanelHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.skd-updatePanelTitle{font-weight:600;color:var(--skd-fg)}
-.skd-updatePanelStatus{color:var(--skd-muted);font-size:.75rem;white-space:nowrap}
-.skd-updateSummary{margin:0;color:var(--skd-fg)}
-.skd-updateSummaryQuiet{color:var(--skd-muted)}
-.skd-updateActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.skd-updateAuto{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.skd-updateAuto .skd-switchControl{width:auto}
-.skd-updateHint{margin:0;color:var(--skd-muted);font-size:.75rem;line-height:1.5}
-.skd-updateFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--skd-line)}
-.skd-updateError{margin:0;color:var(--skd-error);font-size:.75rem}
-.skd-updatePickerActions{display:flex;align-items:center;gap:4px}
-.skd-updatePickerList{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none;max-block-size:212px;overflow:auto}
-.skd-updatePickerItem{display:flex;align-items:center;gap:8px;min-block-size:28px;font-size:.8125rem;line-height:1.5;cursor:pointer}
-.skd-updateCheckInput{flex:none;margin:0;inline-size:1rem;block-size:1rem;accent-color:var(--skd-accent);cursor:inherit}
+.skd-updateTrigger{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:30px;padding:0 2px;border:0;border-radius:var(--skd-radius-sm);background:none;color:var(--skd-muted);font:inherit;font-size:.75rem;line-height:1.4;white-space:nowrap;cursor:pointer;transition:color .15s var(--skd-ease)}
+.skd-updateTrigger[data-tone=accent]{color:var(--skd-accent)}
+.skd-updateTrigger[data-tone=error]{color:var(--skd-error)}
+.skd-updateTrigger:disabled{opacity:.6;cursor:default}
+.skd-updateTriggerDot{flex:none;inline-size:6px;block-size:6px;border-radius:50%;background:var(--skd-subtle)}
+.skd-updateTriggerDot[data-tone=accent]{background:var(--skd-accent-fill)}
+.skd-updateTriggerDot[data-tone=error]{background:var(--skd-error)}
+.skd-updateTriggerDot[data-busy]{animation:skd-skeleton-pulse 1.4s var(--skd-ease) infinite}
+.skd-updateDialog{position:relative;z-index:1;display:flex;flex-direction:column;inline-size:min(760px,92vw);block-size:auto;height:auto;max-block-size:88dvh;min-block-size:0;padding:0;border:1px solid var(--skd-control-line);border-radius:var(--skd-radius-lg);background:var(--skd-overlay);box-shadow:0 24px 72px color-mix(in srgb,var(--skd-fg) 24%,transparent);overflow:hidden}
+.skd-updateDialog:focus{outline:none}
+.skd-updateDialogHead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex:none;padding:18px 20px 12px;border-bottom:1px solid var(--skd-line)}
+.skd-updateDialogIdentity{display:flex;flex-direction:column;gap:3px;min-width:0}
+.skd-updateDialogTools{display:flex;align-items:center;gap:14px;flex:none}
+.skd-updateDialogEyebrow{color:var(--skd-muted);font-family:var(--skd-mono);font-size:.6875rem;letter-spacing:.08em;line-height:1.4}
+.skd-updateDialogTitle{margin:0;font-size:1.0625rem;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+.skd-updateDialogStatus{flex:none;color:var(--skd-muted);font-size:.75rem;line-height:1.5;white-space:nowrap}
+.skd-updateDialogBody{display:flex;flex-direction:column;gap:12px;min-height:0;padding:16px 20px;overflow:auto;overscroll-behavior:contain}
+.skd-updateDialogFoot{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;flex:none;padding:12px 20px;border-top:1px solid var(--skd-line)}
+.skd-updateProgress{appearance:none;inline-size:100%;block-size:2px;border:0;border-radius:999px;background:var(--skd-line);color:var(--skd-accent);overflow:hidden}
+.skd-updateProgress::-webkit-progress-bar{background:var(--skd-line);border-radius:999px}
+.skd-updateProgress::-webkit-progress-value{background:var(--skd-accent-fill);border-radius:999px;transition:inline-size .2s var(--skd-ease)}
+.skd-updateProgress::-moz-progress-bar{background:var(--skd-accent-fill);border-radius:999px}
+.skd-updateStatus{margin:0;color:var(--skd-fg);font-size:.8125rem;line-height:1.5}
+.skd-updateBatch{margin:0;color:var(--skd-muted);font-size:.75rem;line-height:1.5;overflow-wrap:anywhere}
+.skd-updateList{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border-block-start:1px solid var(--skd-line)}
+.skd-updateRow{display:grid;grid-template-columns:1.25rem minmax(0,1fr) auto;align-items:center;gap:10px;min-block-size:34px;padding:6px 0;border-block-end:1px solid var(--skd-line)}
+.skd-updateList>li:last-child .skd-updateRow{border-block-end:0}
+.skd-updateRowCheck{flex:none;margin:0;inline-size:1rem;block-size:1rem;accent-color:var(--skd-accent);cursor:pointer}
+.skd-updateRowName{min-width:0;font-size:.8125rem;line-height:1.5;overflow-wrap:anywhere}
+.skd-updateRowMeta{color:var(--skd-muted);font-size:.6875rem;line-height:1.5}
+.skd-updateRowStatus{flex:none;color:var(--skd-muted);font-size:.6875rem;line-height:1.5;white-space:nowrap}
+.skd-updateRowStatus[data-tone=ok]{color:var(--skd-success)}
+.skd-updateRowStatus[data-tone=error]{color:var(--skd-error)}
+.skd-updateRowStatus[data-tone=busy]{color:var(--skd-accent)}
+.skd-updateReceipt{margin:0;color:var(--skd-fg);font-size:.8125rem;line-height:1.5}
+.skd-updateError{margin:0;padding:8px 10px;border-radius:var(--skd-radius-sm);background:var(--skd-error-bg);color:var(--skd-error);font-size:.75rem;line-height:1.5}
 
 .skd-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px;border:1px solid var(--skd-line);border-radius:var(--skd-radius);background:var(--skd-surface);overflow:hidden}
 .skd-overviewItem{display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-inline-end:1px solid var(--skd-line)}
@@ -1146,7 +1168,6 @@ window.__ModuleLoader__.load({
 .skd-previewFooter>span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .skd-page :focus-visible,.skd-previewDialog :focus-visible{outline:2px solid var(--skd-accent);outline-offset:2px}
-.skd-page .skd-updatePanel:focus-visible{outline:none}
 .skd-page .skd-input:focus-visible,.skd-page .skd-select:focus-visible{outline-offset:1px}
 .skd-page .skd-menuItem:focus-visible,.skd-periodSkill:focus-visible,.skd-periodSort:focus-visible{outline-offset:-2px;border-radius:4px}
 
@@ -1210,10 +1231,10 @@ window.__ModuleLoader__.load({
 }
 @media (pointer:coarse){
   .skd-switchControl{min-block-size:44px}
-  .skd-updatePickerItem{min-block-size:40px}
 }
 @media (max-width:700px){
-  .skd-updatePanel{position:fixed;left:12px;right:12px;bottom:12px;top:auto;width:auto;max-block-size:70dvh;overflow:auto}
+  .skd-updateDialog{inline-size:calc(100vw - 16px);max-block-size:calc(100dvh - 16px);border-radius:var(--skd-radius)}
+  .skd-updateRow{min-block-size:44px}
   .skd-previewOverlay{padding:0}
   .skd-previewDialog{inline-size:calc(100vw - 16px);block-size:calc(100dvh - 16px);max-inline-size:calc(100vw - 16px);max-block-size:calc(100dvh - 16px);min-inline-size:0;resize:none;border-radius:var(--skd-radius)}
   .skd-windowTools .skd-sizeStep{display:none}
@@ -1233,7 +1254,7 @@ window.__ModuleLoader__.load({
   .skd-page *,.skd-previewDialog *{transition:none!important}
 }
 @media (forced-colors:active){
-  .skd-previewDialog,.skd-diagnosisRail,.skd-menu,.skd-updatePanel{border-color:CanvasText;box-shadow:none}
+  .skd-previewDialog,.skd-diagnosisRail,.skd-menu,.skd-updateDialog{border-color:CanvasText;box-shadow:none}
   .skd-button[data-variant=primary]{background:ButtonFace;color:ButtonText;border-color:ButtonText}
   .skd-tab[aria-selected=true]{border-bottom:2px solid Highlight}
   .skd-segment[data-active]{border-color:Highlight;background:Highlight;color:HighlightText}
@@ -1280,61 +1301,6 @@ window.__ModuleLoader__.load({
       } catch {
         return text;
       }
-    }
-
-    /** The page's localStorage, or null where the browser refuses it (private mode throws on access). */
-    function storageOf() {
-      try {
-        return typeof window === 'undefined' ? null : window.localStorage ?? null;
-      } catch {
-        return null;
-      }
-    }
-
-    /** The stored skill names, in the order the user picked them, without blanks or repeats. */
-    function autoUpdateNames(value) {
-      const names = [];
-      for (const entry of Array.isArray(value) ? value : []) {
-        const name = textOf(entry).trim();
-        if (name !== '' && names.includes(name) === false) names.push(name);
-      }
-      return names;
-    }
-
-    /** Auto-update settings cross the storage boundary, so they are parsed and narrowed here. */
-    function readAutoUpdateSettings(storage) {
-      let raw = null;
-      try {
-        raw = objectOf(storage) === null ? null : storage.getItem(AUTO_UPDATE_KEY);
-      } catch {
-        raw = null;
-      }
-      let parsed = null;
-      try {
-        parsed = typeof raw === 'string' ? JSON.parse(raw) : null;
-      } catch {
-        parsed = null;
-      }
-      const block = objectOf(parsed);
-      return {
-        enabled: block !== null && block.enabled === true,
-        names: block === null ? [] : autoUpdateNames(block.names),
-      };
-    }
-
-    /** Persist the narrowed settings and return them, so the caller renders what was saved. */
-    function writeAutoUpdateSettings(storage, settings) {
-      const block = objectOf(settings);
-      const next = {
-        enabled: block !== null && block.enabled === true,
-        names: block === null ? [] : autoUpdateNames(block.names),
-      };
-      try {
-        if (objectOf(storage) !== null) storage.setItem(AUTO_UPDATE_KEY, JSON.stringify(next));
-      } catch {
-        // A blocked store still leaves the session's choice in memory.
-      }
-      return next;
     }
 
     /** Skill names from an array or a Set, dropping blanks; the given order is kept. */
@@ -1548,11 +1514,8 @@ window.__ModuleLoader__.load({
         pending: null,
         note: null,
         rowNotes: {},
-        updatesChecking: false,
-        updatesProgress: { done: 0, total: 0 },
-        updatesError: null,
-        updatesCheckSeq: 0,
-        updatingAll: null,
+        updateCheck: null,
+        updateApply: null,
         discover: { source: null, query: '', status: 'idle', items: [], error: null, note: null, at: 0 },
       });
       const patch = (fields) => store.set((current) => ({ ...current, ...fields }));
@@ -1736,71 +1699,94 @@ window.__ModuleLoader__.load({
       };
 
       /**
-       * Walk the Host's tracked skills in bounded chunks. One check at a time: a
-       * second gesture while running joins the first instead of racing it.
+       * Walk the Host's tracked skills in bounded chunks, always fresh: the gesture means
+       * "tell me the truth now", so there is no cache window and no pass of its own.
+       * One check at a time; a second gesture joins the first instead of racing it.
+       * A failed chunk retries the same cursor once, then leaves the partial walk visible.
        */
-      const checkUpdates = ({ refresh: force = false } = {}) => {
+      const checkUpdates = () => {
         if (inFlightCheck !== null) return inFlightCheck;
-        patch({ updatesChecking: true, updatesProgress: { done: 0, total: 0 }, updatesError: null });
+        if (objectOf(store.getSnapshot().updateApply)?.status === 'running') return Promise.resolve(false);
+        const tracked = trackedUpdateSkills(store.getSnapshot().data?.skills);
+        const found = [];
+        const seen = new Set();
+        let failure = null;
+        patch({
+          updateApply: null,
+          updateCheck: {
+            status: 'running', done: 0, total: tracked.length, cursor: 0, found: [], failure: null, completedAt: 0,
+          },
+        });
         const run = (async () => {
-          let total = 0;
-          let failure = null;
-          // A chunk the Host cannot answer must not end the walk silently: every
-          // verdict it already wrote is on disk, and a fresh record costs no
-          // upstream read, so one restart resumes at the first unchecked skill.
-          for (let pass = 0; pass < 2; pass += 1) {
-            let cursor = 0;
-            let stalls = 0;
-            failure = null;
-            for (;;) {
-              const result = await requestJson(ROUTE_ACTION, {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                  action: 'check-updates',
-                  cursor,
-                  limit: UPDATE_CHECK_CHUNK,
-                  ...(force ? { refresh: true } : {}),
-                }),
-              }, UPDATE_CHECK_REQUEST_TIMEOUT_MS);
-              if (result.ok !== true) {
-                failure = textOf(result.code) !== '' ? result.code : 'unavailable';
-                break;
-              }
-              const value = objectOf(result.value) ?? {};
-              const reported = countOf(value.total);
-              const next = countOf(value.nextCursor);
-              // A tracked count that collapses between chunks is a transient Host
-              // read, not the end of the walk: retry that cursor before giving up.
-              if ((reported === 0 && cursor > 0) || (total > cursor && next <= cursor)) {
-                stalls += 1;
-                if (stalls > 2) {
-                  failure = 'unavailable';
-                  break;
-                }
-                await new Promise((resolve) => setTimeout(resolve, 1000));
+          let cursor = 0;
+          let done = 0;
+          let total = tracked.length;
+          let retried = false;
+          let stalls = 0;
+          const publish = (status) => patch({
+            updateCheck: {
+              status,
+              done,
+              total,
+              cursor,
+              found: found.map((entry) => ({ ...entry })),
+              failure,
+              completedAt: status === 'running' ? 0 : Date.now(),
+            },
+          });
+          for (;;) {
+            const result = await requestJson(ROUTE_ACTION, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'check-updates', cursor, limit: UPDATE_CHECK_CHUNK, refresh: true }),
+            }, UPDATE_CHECK_REQUEST_TIMEOUT_MS);
+            if (result.ok !== true) {
+              // The one retry asks for the same cursor: the chunks already answered are on disk,
+              // so restarting the walk would read them again for no new verdict.
+              if (retried === false) {
+                retried = true;
+                await new Promise((resolve) => setTimeout(resolve, 600));
                 continue;
               }
-              stalls = 0;
-              total = reported;
-              const done = value.done === true || next >= total || next <= cursor;
-              cursor = next;
-              patch({ updatesProgress: { done: Math.min(cursor, total), total } });
-              if (done) break;
+              failure = textOf(result.code) !== '' ? result.code : 'unavailable';
+              break;
             }
-            if (failure === null) break;
-            // The one retry gets a fresh envelope and starts over; the chunks the
-            // first pass answered are reused from disk, so only the rest is read.
-            if (pass === 0) await new Promise((resolve) => setTimeout(resolve, 600));
+            retried = false;
+            const value = objectOf(result.value) ?? {};
+            const reported = countOf(value.total);
+            const next = countOf(value.nextCursor);
+            // A tracked count that collapses between chunks is a transient Host read, not the
+            // end of the walk: retry that cursor before giving up on it.
+            if ((reported === 0 && cursor > 0) || (total > cursor && next <= cursor)) {
+              stalls += 1;
+              if (stalls > 2) { failure = 'unavailable'; break; }
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+              continue;
+            }
+            stalls = 0;
+            total = reported;
+            for (const entry of Array.isArray(value.checked) ? value.checked : []) {
+              const row = objectOf(entry);
+              const name = textOf(row?.name);
+              if (row === null || row.available !== true || name === '' || seen.has(name)) continue;
+              if (typeof row.error === 'string') continue;
+              seen.add(name);
+              found.push({ name, changedPaths: stringsOf(row.changedPaths) });
+            }
+            const previous = cursor;
+            cursor = next;
+            done = Math.min(cursor, total);
+            if (value.done === true || next >= total || next <= previous) break;
+            publish('running');
           }
-          const complete = failure === null;
-          patch({ updatesChecking: false, ...(complete ? {} : { updatesError: failure }) });
-          // The Host persisted every chunk it answered, so the panel re-reads the
-          // state even after a failure: partial progress and the note both show.
-          await refresh();
-          // Only a completed check arms the auto-update path, and only against the state it produced.
-          if (complete) patch({ updatesCheckSeq: countOf(store.getSnapshot().updatesCheckSeq) + 1 });
-          return complete;
+          publish(failure === null ? 'done' : 'failed');
+          // The panel re-reads even after a failure: the Host wrote every answered chunk, so
+          // the partial verdicts and the interrupted band both show. Once a read lands, the
+          // Host block is the truth, and the walk's local copy is dropped so a row an apply
+          // has since cleared can never come back as a stale candidate.
+          const synced = await refresh();
+          if (synced === true) patch({ updateCheck: { ...store.getSnapshot().updateCheck, found: [] } });
+          return failure === null;
         })().finally(() => {
           if (inFlightCheck === run) inFlightCheck = null;
         });
@@ -1808,35 +1794,75 @@ window.__ModuleLoader__.load({
         return run;
       };
 
-      /** Apply the given updates by name, sequentially; `auto` only changes the receipt. */
-      const applyUpdates = async (names, { auto = false } = {}) => {
-        const targets = (Array.isArray(names) ? names : [])
-          .map((name) => textOf(name))
-          .filter((name) => name !== '')
-          .slice(0, UPDATE_APPLY_LIMIT);
-        if (targets.length === 0 || store.getSnapshot().updatingAll !== null) return false;
-        patch({ updatingAll: { done: 0, total: targets.length }, note: null });
-        let succeeded = 0;
-        let failed = 0;
-        for (let index = 0; index < targets.length; index += 1) {
-          const skill = skillByName(store.getSnapshot().data, targets[index]);
-          if (skill !== null && (await updateSkill(skill))) succeeded += 1;
-          else failed += 1;
-          patch({ updatingAll: { done: index + 1, total: targets.length } });
-        }
-        patch({ updatingAll: { done: targets.length, total: targets.length } });
-        // The count reaches the total on screen before the receipt replaces it: the trailing
-        // state read yields the frame the last row's patch would otherwise be batched away with.
-        await refresh();
+      /**
+       * Apply the chosen names one Host call at a time. The record is the receipt:
+       * one result per name, and a refusal never stops the names after it.
+       */
+      const applyUpdates = async (names) => {
+        const snapshot = store.getSnapshot();
+        if (canApplyUpdates(snapshot.updateCheck, snapshot.updateApply) === false) return false;
+        const targets = [...new Set(nameListOf(names))].slice(0, UPDATE_APPLY_LIMIT);
+        if (targets.length === 0) return false;
+        revision += 1;
+        const results = [];
         patch({
-          updatingAll: null,
-          note: {
-            tone: failed === 0 ? 'ok' : 'idle',
-            key: auto === true ? 'updates.appliedAuto' : 'updates.applied',
-            params: { ok: succeeded, failed },
+          pending: { kind: 'update', target: targets.join(',') },
+          note: null,
+          updateApply: { status: 'running', done: 0, total: targets.length, results: [] },
+        });
+        let offline = false;
+        for (const name of targets) {
+          if (offline === true) {
+            results.push({ name, ok: false, code: 'offline', message: null });
+            continue;
+          }
+          // The Host resolves the source from its provenance store, so only a known path travels.
+          const path = textOf(skillByName(store.getSnapshot().data, name)?.path);
+          const result = await requestJson(ROUTE_ACTION, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'update', name, ...(path === '' ? {} : { path }) }),
+          });
+          if (result.ok === true) {
+            results.push({ name, ok: true, code: null, message: null });
+          } else {
+            results.push({
+              name,
+              ok: false,
+              code: result.offline === true ? 'offline' : result.code ?? null,
+              message: result.message ?? null,
+            });
+            // A dropped connection would fail the rest the same way; record them and stop.
+            if (result.offline === true) offline = true;
+          }
+          patch({
+            updateApply: {
+              status: 'running', done: results.length, total: targets.length, results: results.map((entry) => ({ ...entry })),
+            },
+          });
+        }
+        const failed = results.filter((entry) => entry.ok !== true).length;
+        const succeeded = results.length - failed;
+        if (succeeded > 0) PREVIEW_MEMORY.clear();
+        patch({ pending: null });
+        const synced = await refresh();
+        // The read after an apply is authoritative; the walk's local verdicts must not
+        // outlive it, or the rows just cleared by the Host would reappear in review.
+        if (synced === true && objectOf(store.getSnapshot().updateCheck) !== null) {
+          patch({ updateCheck: { ...store.getSnapshot().updateCheck, found: [] } });
+        }
+        patch({
+          updateApply: {
+            status: 'done', done: targets.length, total: targets.length, results: results.map((entry) => ({ ...entry })),
           },
         });
+        patch({ note: { tone: failed === 0 ? 'ok' : 'idle', key: 'updates.applied', params: { ok: succeeded, failed } } });
         return failed === 0;
+      };
+
+      /** A finished receipt has nothing left to say once its overlay closes. */
+      const resetUpdateReceipt = () => {
+        if (objectOf(store.getSnapshot().updateApply)?.status === 'done') patch({ updateApply: null });
       };
 
       /** A discover card carries its name and source; the GitHub form sends a bare reference. */
@@ -2041,6 +2067,7 @@ window.__ModuleLoader__.load({
         updateSkill,
         checkUpdates,
         applyUpdates,
+        resetUpdateReceipt,
         installSkill,
         keepSkill,
         cleanupSkills,
@@ -2168,34 +2195,82 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Whether the panel should run its one automatic update check: at least one
-     * tracked skill, and no check result yet or one older than the TTL.
+     * The skills a check can walk: a recorded origin and a resolved directory, by name.
+     * The Host filters and sorts its own walk the same way (code points, not locale), so
+     * this list's length is the progress total and its slices line up with the Host cursor.
      */
-    function shouldAutoCheck(updates, skills, now = Date.now()) {
+    function trackedUpdateSkills(skills) {
       const listed = Array.isArray(skills) ? skills : [];
-      const tracked = listed.some((skill) => objectOf(skill?.installed) !== null && textOf(skill?.dir) !== '');
-      if (!tracked) return false;
-      const block = objectOf(updates);
-      const checkedAt = countOf(block?.checkedAt);
-      return checkedAt === 0 || now - checkedAt >= UPDATES_TTL_MS;
+      return listed
+        .map((entry) => objectOf(entry))
+        .filter((skill) => skill !== null && objectOf(skill.installed) !== null && textOf(skill.dir) !== '')
+        .map((skill) => textOf(skill.name))
+        .filter((name) => name !== '')
+        .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
     }
 
-    /** Available names the catalog says were called at least once; an unused library has no 常用 subset. */
-    function commonUpdateNames(skills, available) {
-      const used = new Set();
-      for (const entry of Array.isArray(skills) ? skills : []) {
-        const skill = objectOf(entry);
-        if (skill !== null && countOf(objectOf(skill.usage)?.count) > 0) used.add(textOf(skill.name));
+    /**
+     * The surface's one phase, derived from the two run records instead of stored:
+     * a running walk outranks an apply, a finished apply outranks the list it produced.
+     */
+    function updateViewOf({ check, apply, availableCount, checkedAt }) {
+      const run = objectOf(check);
+      const applied = objectOf(apply);
+      if (run?.status === 'running') return 'checking';
+      if (applied?.status === 'running') return 'applying';
+      if (applied?.status === 'done') return 'result';
+      if (countOf(availableCount) > 0) return 'review';
+      if (countOf(checkedAt) > 0 || run?.status === 'failed') return 'latest';
+      return 'idle';
+    }
+
+    /**
+     * What review lists: the Host's available block, or the walk's own verdicts when the
+     * state read after it failed. The fresh block wins so an update's result is never stale.
+     */
+    function updateCandidatesOf(data, check) {
+      const block = objectOf(objectOf(data)?.updates);
+      const listed = block !== null && Array.isArray(block.available) ? block.available : [];
+      const walk = objectOf(check) !== null && Array.isArray(check.found) ? check.found : [];
+      const rows = [];
+      const seen = new Set();
+      for (const entry of listed.length > 0 ? listed : walk) {
+        const row = objectOf(entry);
+        const name = textOf(row?.name);
+        if (name === '' || seen.has(name)) continue;
+        seen.add(name);
+        rows.push({ name, changedPaths: stringsOf(row?.changedPaths) });
       }
-      return nameListOf(available).filter((name) => used.has(name));
+      return rows;
     }
 
-    /** The checked names this check can still apply; a skill the user did not check is never touched. */
-    function autoUpdateTargets(settings, available) {
-      const block = objectOf(settings);
-      if (block === null || block.enabled !== true) return [];
-      const checked = new Set(autoUpdateNames(block.names));
-      return nameListOf(available).filter((name) => checked.has(name));
+    /** The names one gesture may apply: every live name for `null`, otherwise the pick in Host order. */
+    function updateTargetsOf(pick, names) {
+      const listed = nameListOf(names);
+      if (pick === null || pick === undefined) return listed;
+      const picked = new Set(nameListOf(pick));
+      return listed.filter((name) => picked.has(name));
+    }
+
+    /**
+     * One checkbox, or every checkbox when `name` is null. All-on is stored as `null` so the
+     * pick follows the live list; all-off is an empty array, which is a real choice.
+     */
+    function toggleUpdateTarget(pick, names, name) {
+      const listed = nameListOf(names);
+      const current = updateTargetsOf(pick, listed);
+      if (name === null || name === undefined) return current.length === listed.length ? [] : null;
+      const single = textOf(name);
+      if (single === '') return pick === null || pick === undefined ? null : current;
+      const next = new Set(current);
+      if (next.has(single)) next.delete(single);
+      else next.add(single);
+      return listed.filter((entry) => next.has(entry));
+    }
+
+    /** Check and apply are single-flight against each other: one write run at a time. */
+    function canApplyUpdates(check, apply) {
+      return objectOf(check)?.status !== 'running' && objectOf(apply)?.status !== 'running';
     }
 
     /** The five buckets in the strip's order; their membership is decided by the Host. */
@@ -2649,14 +2724,54 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The preview is an in-page portal overlay, not a native <dialog>. The Electron renderer
-     * fails to paint a top-layer dialog and a blurred backdrop, leaving the page modal and
-     * half-painted; a fixed overlay paints inside the page's own layer.
+     * The one modal shell: an in-page portal overlay, not a native <dialog>. The Electron
+     * renderer fails to paint a top-layer dialog and a blurred backdrop, leaving the page
+     * modal and half-painted; a fixed overlay paints inside the page's own layer.
+     *
+     * Owns the contract both surfaces share: role/aria-modal, initial focus, Tab wrap,
+     * Escape and backdrop close, and focus returning to whatever opened it.
      */
+    function Overlay({ labelledBy, onClose, panelRef, initialFocusRef, className, children }) {
+      const returnFocus = useRef(null);
+      const closeRef = useRef(onClose);
+      closeRef.current = onClose;
+      useEffect(() => {
+        returnFocus.current = document.activeElement;
+        (initialFocusRef?.current ?? panelRef?.current)?.focus?.({ preventScroll: true });
+        return () => { returnFocus.current?.focus?.({ preventScroll: true }); };
+      }, []);
+      useEffect(() => {
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            closeRef.current();
+            return;
+          }
+          const panel = panelRef?.current ?? null;
+          if (event.key !== 'Tab' || panel === null) return;
+          const items = [...panel.querySelectorAll(FOCUSABLE)]
+            .filter((node) => node.disabled !== true && node.getClientRects().length > 0);
+          const next = trapFocus(items, document.activeElement, event.shiftKey);
+          if (next === null) return;
+          event.preventDefault();
+          next.focus();
+        };
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => window.removeEventListener('keydown', onKeyDown, true);
+      }, []);
+      return createPortal(el('div', { className: 'skd-previewOverlay' },
+        el('div', { className: 'skd-previewBackdrop', 'aria-hidden': true, onClick: onClose }),
+        el('div', {
+          className, role: 'dialog', 'aria-modal': 'true',
+          'aria-labelledby': labelledBy, ref: panelRef, tabIndex: -1,
+        }, children),
+      ), document.body);
+    }
+
     function SkillPreview({ target, t, runtimes, onClose }) {
       const panelRef = useRef(null);
       const closeButtonRef = useRef(null);
-      const returnFocus = useRef(null);
       const [file, setFile] = useState('');
       const [mode, setMode] = useState('read');
       const [retry, setRetry] = useState(0);
@@ -2670,8 +2785,6 @@ window.__ModuleLoader__.load({
       const filesToggleRef = useRef(null);
       const normalSize = useRef(null);
       const refreshPreview = useRef(false);
-      const closeRef = useRef(onClose);
-      closeRef.current = onClose;
       const titleId = 'skd-preview-title-' + useId();
       // The remembered window size is applied before paint, and the observer records every later one.
       useLayoutEffect(() => {
@@ -2690,31 +2803,6 @@ window.__ModuleLoader__.load({
         });
         observer.observe(panel);
         return () => observer.disconnect();
-      }, []);
-      // The old native dialog returned focus to its trigger on close, so the overlay does too.
-      useEffect(() => {
-        returnFocus.current = document.activeElement;
-        closeButtonRef.current?.focus({ preventScroll: true });
-        return () => { returnFocus.current?.focus?.({ preventScroll: true }); };
-      }, []);
-      useEffect(() => {
-        const onKeyDown = (event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            closeRef.current();
-            return;
-          }
-          if (event.key !== 'Tab' || panelRef.current === null) return;
-          const items = [...panelRef.current.querySelectorAll(FOCUSABLE)]
-            .filter((node) => node.disabled !== true && node.getClientRects().length > 0);
-          const next = trapFocus(items, document.activeElement, event.shiftKey);
-          if (next === null) return;
-          event.preventDefault();
-          next.focus();
-        };
-        window.addEventListener('keydown', onKeyDown, true);
-        return () => window.removeEventListener('keydown', onKeyDown, true);
       }, []);
       useEffect(() => {
         const force = refreshPreview.current;
@@ -2866,13 +2954,13 @@ window.__ModuleLoader__.load({
           agentTitles.length > 0 && el('span', { title: agentTitles.join(' · ') }, agentTitles.join(' · ')),
           el('span', null, t('preview.readOnlyNotice'))),
       );
-      return createPortal(el('div', { className: 'skd-previewOverlay' },
-        el('div', { className: 'skd-previewBackdrop', 'aria-hidden': true, onClick: onClose }),
-        el('div', {
-          className: 'skd-page skd-previewDialog', role: 'dialog', 'aria-modal': 'true',
-          'aria-labelledby': titleId, ref: panelRef, tabIndex: -1,
-        }, panelContent),
-      ), document.body);
+      return el(Overlay, {
+        labelledBy: titleId,
+        onClose,
+        panelRef,
+        initialFocusRef: closeButtonRef,
+        className: 'skd-page skd-previewDialog',
+      }, panelContent);
     }
 
     /** One installed skill: identity, description, calls, one switch, and its menu. */
@@ -3057,7 +3145,7 @@ window.__ModuleLoader__.load({
     function InstalledTab(props) {
       const {
         skills, t, frequentRule, pending, filtered, runtimes, memoKey, onReset, onDiscover,
-        expandedPath, confirmingPath, updatableNames,
+        expandedPath, confirmingPath, updatableNames, writesLocked,
         onToggle, onUpdate, onAskRemove, onConfirmRemove, onCancelRemove, onTogglePath, onPreview,
       } = props;
       const [limit, setLimit] = useState(ROW_BATCH);
@@ -3100,7 +3188,7 @@ window.__ModuleLoader__.load({
             && calls >= MIN_FREQUENT_CALLS
             && calls >= frequentRule.threshold,
           busy,
-          writesLocked: pending !== null,
+          writesLocked: writesLocked === true,
           pathShown: path !== '' && expandedPath === path,
           confirming: path !== '' && confirmingPath === path,
           updatable: updatableNames.has(name),
@@ -3655,7 +3743,7 @@ window.__ModuleLoader__.load({
      */
     function DiagnosisTab(props) {
       const {
-        diagnosis, catalog, trash, t, view, setView, pending, rowNotes,
+        diagnosis, catalog, trash, t, view, setView, pending, writesLocked, rowNotes,
         onPreview, onCleanup, onKeep, onRestore,
       } = props;
       const block = objectOf(diagnosis);
@@ -3689,7 +3777,7 @@ window.__ModuleLoader__.load({
       const selectedSet = new Set(selected);
       const selectable = rows.filter((row) => row.can.disable === true || row.can.remove === true || row.can.keep === true);
       const allSelected = selectable.length > 0 && selectable.every((row) => selectedSet.has(row.name));
-      const writable = pending === null;
+      const writable = writesLocked !== true;
       const catalogByName = useMemo(() => {
         const entries = new Map();
         for (const skill of Array.isArray(catalog) ? catalog : []) {
@@ -3899,13 +3987,179 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /**
+     * One overlay owns the whole update run: start it, watch it, choose what to apply,
+     * and read the receipt. Closing never touches a record, so a running walk or apply
+     * keeps going and the header trigger keeps reporting it.
+     */
+    function UpdateDialog(props) {
+      const {
+        t, view, check, apply, available, targets, pick, checkedAt, tracked,
+        onCheck, onApply, onToggle, onToggleAll, onClose,
+      } = props;
+      const panelRef = useRef(null);
+      const titleId = 'skd-update-title-' + useId();
+      const run = objectOf(check);
+      const applied = objectOf(apply);
+      const checking = run?.status === 'running';
+      const applying = applied?.status === 'running';
+      const failed = run?.status === 'failed';
+      const failure = textOf(run?.failure);
+      const done = countOf(run?.done);
+      const total = countOf(run?.total);
+      const cursor = countOf(run?.cursor);
+      const walkFound = objectOf(run) !== null && Array.isArray(run.found) ? run.found : [];
+      const applyDone = countOf(applied?.done);
+      const applyTotal = countOf(applied?.total);
+      const results = objectOf(applied) !== null && Array.isArray(applied.results)
+        ? applied.results.map((entry) => objectOf(entry)).filter((entry) => entry !== null)
+        : [];
+      const selected = new Set(targets);
+      const allSelected = pick === null || (available.length > 0 && targets.length === available.length);
+      const failedResults = results.filter((entry) => entry.ok !== true);
+      const succeeded = results.length - failedResults.length;
+      const batch = tracked.slice(cursor, cursor + UPDATE_CHECK_CHUNK);
+      const applyNames = [...new Set([...targets, ...results.map((entry) => textOf(entry.name))])];
+      const current = targets.find((name) => results.some((entry) => textOf(entry.name) === name) === false) ?? '';
+      const checkedLabel = checkedAt > 0 ? t('updates.lastChecked', { time: formatClock(checkedAt) }) : t('updates.never');
+      const progressOf = (value, max, label) => (max > 0
+        ? el('progress', { className: 'skd-updateProgress', max, value, 'aria-label': label })
+        : el('progress', { className: 'skd-updateProgress', 'aria-label': label }));
+      const resultRow = (entry) => {
+        const ok = entry.ok === true;
+        const reason = describeFailure(entry.code, entry.message, t);
+        return el('li', { key: textOf(entry.name) },
+          el('div', { className: 'skd-updateRow' },
+            el('span', { 'aria-hidden': true }),
+            el('span', { className: 'skd-updateRowName' }, textOf(entry.name)),
+            el('span', {
+              className: 'skd-updateRowStatus', 'data-tone': ok ? 'ok' : 'error', title: ok ? undefined : textOf(entry.code),
+            }, ok ? t('updates.rowUpdated') : t('updates.rowFailed', { reason }))));
+      };
+      const applyRow = (name) => {
+        const entry = results.find((row) => textOf(row.name) === name);
+        const state = entry === undefined ? (name === current ? 'busy' : 'waiting')
+          : entry.ok === true ? 'ok' : 'error';
+        const label = state === 'ok' ? t('updates.rowUpdated')
+          : state === 'error' ? t('updates.rowFailed', { reason: describeFailure(entry.code, entry.message, t) })
+            : state === 'busy' ? t('updates.rowApplying') : t('updates.rowWaiting');
+        return el('li', { key: name },
+          el('div', { className: 'skd-updateRow' },
+            el('span', { 'aria-hidden': true }),
+            el('span', { className: 'skd-updateRowName' }, name),
+            el('span', {
+              className: 'skd-updateRowStatus',
+              'data-tone': state === 'ok' ? 'ok' : state === 'error' ? 'error' : state === 'busy' ? 'busy' : undefined,
+              title: state === 'error' ? textOf(entry.code) : undefined,
+            }, label)));
+      };
+
+      let body = null;
+      let secondary = null;
+      let primary = null;
+      if (view === 'checking') {
+        body = [
+          progressOf(done, total, t('updates.checking', { done, total })),
+          el('p', { className: 'skd-updateStatus', role: 'status', 'aria-live': 'polite' }, t('updates.checking', { done, total })),
+          batch.length > 0 && el('p', { className: 'skd-updateBatch' }, t('updates.checkingBatch', { names: batch.join(' · ') })),
+          el('p', { className: 'skd-updateBatch' }, t('updates.checkingFound', { count: walkFound.length })),
+          el('p', { className: 'skd-noteLine' }, t('updates.checkingHint')),
+        ];
+      } else if (view === 'applying') {
+        body = [
+          progressOf(applyDone, applyTotal, t('updates.applying', { done: applyDone, total: applyTotal })),
+          el('p', { className: 'skd-updateStatus', role: 'status', 'aria-live': 'polite' }, t('updates.applying', { done: applyDone, total: applyTotal })),
+          current !== '' && el('p', { className: 'skd-updateBatch' }, t('updates.applyingCurrent', { name: current })),
+          el('ul', { className: 'skd-updateList' }, applyNames.map(applyRow)),
+          el('p', { className: 'skd-noteLine' }, t('updates.applyingHint')),
+        ];
+      } else if (view === 'review') {
+        body = [
+          el('p', { className: 'skd-updateReceipt' }, t('updates.available', { count: available.length })),
+          el('p', { className: 'skd-updateBatch' }, t('updates.selectedCount', { selected: targets.length, total: available.length })),
+          el('ul', { className: 'skd-updateList' }, available.map((entry) => el('li', { key: entry.name },
+            el('label', { className: 'skd-updateRow' },
+              el(Input, {
+                type: 'checkbox', className: 'skd-updateRowCheck',
+                checked: selected.has(entry.name),
+                onChange: () => onToggle(entry.name),
+              }),
+              el('span', { className: 'skd-updateRowName' }, entry.name),
+              el('span', { className: 'skd-updateRowMeta', title: entry.changedPaths.join('\n') },
+                t('updates.filesChanged', { count: entry.changedPaths.length })))))),
+        ];
+        secondary = el(Button, {
+          type: 'button', className: 'skd-button', 'data-variant': 'text',
+          onClick: () => onToggleAll(),
+        }, t(allSelected ? 'updates.selectNone' : 'updates.selectAll'));
+        primary = el(Button, {
+          type: 'button', className: 'skd-button', 'data-variant': 'primary',
+          disabled: targets.length === 0,
+          onClick: () => { void onApply(targets); },
+        }, t(allSelected ? 'updates.applyAll' : 'updates.applySelected', { count: targets.length }));
+      } else if (view === 'result') {
+        body = [
+          el('p', { className: 'skd-updateReceipt' }, t('updates.applied', { ok: succeeded, failed: failedResults.length })),
+          failedResults.length > 0 && el('ul', { className: 'skd-updateList' }, failedResults.map(resultRow)),
+        ];
+        primary = failedResults.length > 0 ? el(Button, {
+          type: 'button', className: 'skd-button', 'data-variant': 'primary',
+          onClick: () => { void onApply(failedResults.map((entry) => textOf(entry.name))); },
+        }, t('updates.retryFailed', { count: failedResults.length })) : null;
+      } else if (view === 'latest') {
+        // A failed walk shows the interrupted band instead of claiming every skill is current.
+        body = failed ? [] : [el('p', { className: 'skd-updateReceipt' }, t('updates.resultAll'))];
+      } else {
+        body = tracked.length === 0
+          ? [
+            el('p', { className: 'skd-updateStatus' }, t('updates.noTrackedTitle')),
+            el('p', { className: 'skd-updateBatch' }, t('updates.noTrackedBody')),
+          ]
+          : [el('p', { className: 'skd-updateStatus' }, t('updates.idleBody'))];
+        primary = tracked.length === 0 ? null : el(Button, {
+          type: 'button', className: 'skd-button', 'data-variant': 'primary',
+          onClick: () => { void onCheck(); },
+        }, t('updates.check'));
+      }
+
+      return el(Overlay, {
+        labelledBy: titleId,
+        onClose,
+        panelRef,
+        className: 'skd-page skd-updateDialog',
+      },
+      el('header', { className: 'skd-updateDialogHead' },
+        el('div', { className: 'skd-updateDialogIdentity' },
+          el('span', { className: 'skd-updateDialogEyebrow' }, t('updates.eyebrow')),
+          el('h2', { id: titleId, className: 'skd-updateDialogTitle' }, t('updates.panelTitle'))),
+        el('div', { className: 'skd-updateDialogTools' },
+          el('span', { className: 'skd-updateDialogStatus' }, checkedLabel),
+          el(Button, {
+            type: 'button', className: 'skd-iconButton', 'aria-label': t('action.dismiss'),
+            title: t('action.dismiss'), onClick: onClose,
+          }, el(Glyph, { name: 'close', size: 20 })))),
+      el('div', { className: 'skd-updateDialogBody' },
+        failed && el('p', { className: 'skd-updateError', title: failure },
+          t('updates.interrupted', { done, total })),
+        body),
+      el('footer', { className: 'skd-updateDialogFoot' },
+        secondary,
+        view !== 'idle' && el(Button, {
+          type: 'button', className: 'skd-button', 'data-variant': 'text',
+          disabled: checking || applying,
+          onClick: () => { void onCheck(); },
+        }, t('updates.checkAgain')),
+        el(Button, { type: 'button', className: 'skd-button', onClick: onClose }, t('action.dismiss')),
+        primary));
+    }
+
     // ---------------------------------------------------------------- page
     /** The panel: header, tab bar, scrolling body, and the footer status line. */
     function SkillDashboardPage(props) {
       const {
         useDashboard, t, refresh, setInvocation, removeSkill, restoreSkill, updateSkill,
         installSkill, keepSkill, cleanupSkills, selectSource, runDiscover, dismissNote,
-        checkUpdates, applyUpdates,
+        checkUpdates, applyUpdates, resetUpdateReceipt,
       } = props;
       const snapshot = useDashboard((current) => current);
       const data = objectOf(snapshot.data);
@@ -3924,16 +4178,9 @@ window.__ModuleLoader__.load({
       const [sort, setSort] = useState('usage');
       const [usageView, setUsageView] = useState({ period: '7', start: '', end: '', query: '', selected: '', sort: { key: 'count', direction: 'descending' } });
       const [diagnosisView, setDiagnosisView] = useState({ bucket: 'cleanup', query: '', selected: [] });
-      const [updatesDismissed, setUpdatesDismissed] = useState(false);
       const [updatesOpen, setUpdatesOpen] = useState(false);
-      const [autoUpdate, setAutoUpdate] = useState(() => readAutoUpdateSettings(storageOf()));
-      const [pickerOpen, setPickerOpen] = useState(false);
-      const updateWrapRef = useRef(null);
+      const [updatePick, setUpdatePick] = useState(null);
       const updateTriggerRef = useRef(null);
-      const updatePanelRef = useRef(null);
-      const chooseRef = useRef(null);
-      const autoAppliedSeq = useRef(0);
-      const autoChecked = useRef(false);
       const scrollRef = useRef(null);
       const libraryInputRef = useRef(null);
       const contentRef = useRef(null);
@@ -3941,7 +4188,6 @@ window.__ModuleLoader__.load({
       const focusNextPage = useRef(false);
       const pageId = 'skd-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
       const libraryInputId = pageId + '-query';
-      const updatePanelId = pageId + '-updates';
 
       const scrollContainer = () => {
         const scroller = scrollRef.current;
@@ -4031,182 +4277,43 @@ window.__ModuleLoader__.load({
 
       const invocable = useMemo(() => skills.filter((skill) => skill.modelInvocable === true).length, [skills]);
 
-      const updatesProgress = objectOf(snapshot.updatesProgress) ?? { done: 0, total: 0 };
-      const updatesError = textOf(snapshot.updatesError);
-      const updatingAll = objectOf(snapshot.updatingAll);
       const updatesCheckedAt = countOf(updates.checkedAt);
-      const updatesCheckSeq = countOf(snapshot.updatesCheckSeq);
-      const availableNameList = useMemo(
-        () => availableUpdates.map((entry) => textOf(entry.name)),
-        [availableUpdates],
-      );
-      const commonNames = useMemo(() => commonUpdateNames(skills, availableNameList), [skills, availableNameList]);
-      const autoTargets = useMemo(
-        () => autoUpdateTargets(autoUpdate, availableNameList),
-        [autoUpdate, availableNameList],
-      );
-      const autoBusy = pending !== null || updatingAll !== null || snapshot.updatesChecking === true;
-      const saveAutoUpdate = (next) => { setAutoUpdate(writeAutoUpdateSettings(storageOf(), next)); };
-      const updatesChecking = snapshot.updatesChecking === true;
-      const updatePillTone = availableUpdates.length > 0 && updatesDismissed === false ? 'accent'
-        : updatesError !== '' ? 'error' : 'ok';
-      // Keep the count visible while a check runs; the dot and the panel carry progress.
-      const updatePillLabel = availableUpdates.length > 0
-        ? t('updates.pill', { count: availableUpdates.length })
-        : updatesChecking ? t('updates.pillCheckingStart')
-          : updatesError !== ''
-            ? t('updates.pillInterrupted')
-            : updatesCheckedAt > 0 ? t('updates.pillLatest') : t('updates.pillNone');
-      const closePicker = () => {
-        setPickerOpen(false);
-        chooseRef.current?.focus({ preventScroll: true });
-      };
+      const updateCheck = objectOf(snapshot.updateCheck);
+      const updateApply = objectOf(snapshot.updateApply);
+      const updateCandidates = useMemo(() => updateCandidatesOf(data, updateCheck), [data, updateCheck]);
+      const updateNameList = useMemo(() => updateCandidates.map((entry) => textOf(entry.name)), [updateCandidates]);
+      const updateTracked = useMemo(() => trackedUpdateSkills(skills), [skills]);
+      const updateTargets = useMemo(() => updateTargetsOf(updatePick, updateNameList), [updatePick, updateNameList]);
+      const updateView = updateViewOf({
+        check: updateCheck, apply: updateApply, availableCount: updateNameList.length, checkedAt: updatesCheckedAt,
+      });
+      const updateBusy = updateCheck?.status === 'running' || updateApply?.status === 'running';
+      const writesLocked = pending !== null || updateApply?.status === 'running';
+      const updateTone = updateCheck?.status === 'failed' ? 'error'
+        : updateBusy || updateNameList.length > 0 ? 'accent' : 'muted';
+      const updatePillLabel = updateCheck?.status === 'running'
+        ? (countOf(updateCheck.total) > 0
+          ? t('updates.pillChecking', { done: countOf(updateCheck.done), total: countOf(updateCheck.total) })
+          : t('updates.pillCheckingStart'))
+        : updateApply?.status === 'running'
+          ? t('updates.pillApplying', { done: countOf(updateApply.done), total: countOf(updateApply.total) })
+          : updateCheck?.status === 'failed' ? t('updates.pillInterrupted')
+            : updateNameList.length > 0 ? t('updates.pill', { count: updateNameList.length })
+              : updatesCheckedAt > 0 ? t('updates.pillLatest') : t('updates.pillNone');
+      // Closing is never a cancel: it only drops a receipt that has already been read.
       const closeUpdates = () => {
         setUpdatesOpen(false);
-        setPickerOpen(false);
+        if (typeof resetUpdateReceipt === 'function') resetUpdateReceipt();
         updateTriggerRef.current?.focus({ preventScroll: true });
       };
-      const updateSummaryBody = el('div', { className: 'skd-updatePanelBody' },
-        el('div', { className: 'skd-updatePanelHead' },
-          el('span', { className: 'skd-updatePanelTitle' }, t('updates.panelTitle')),
-          el('span', { className: 'skd-updatePanelStatus' },
-            updatesChecking
-              ? t('updates.checking', { done: countOf(updatesProgress.done), total: countOf(updatesProgress.total) })
-              : updatesCheckedAt > 0 ? t('updates.lastChecked', { time: formatClock(updatesCheckedAt) }) : t('updates.never'))),
-        availableUpdates.length > 0
-          ? el('p', { className: 'skd-updateSummary' }, t('updates.panelAvailable', { count: availableUpdates.length }))
-          : el('p', { className: 'skd-updateSummary skd-updateSummaryQuiet' },
-            updatesCheckedAt > 0 ? t('updates.pillLatest') : t('updates.never')),
-        availableUpdates.length > 0 && el('div', { className: 'skd-updateActions' },
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'primary', disabled: autoBusy,
-            onClick: () => { void applyUpdates(availableNameList); },
-          }, updatingAll !== null
-            ? t('updates.applying', { done: countOf(updatingAll.done), total: countOf(updatingAll.total) })
-            : t('updates.applyAll', { count: availableUpdates.length })),
-          commonNames.length > 0 && commonNames.length < availableUpdates.length && el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'outline', disabled: autoBusy,
-            onClick: () => { void applyUpdates(commonNames); },
-          }, t('updates.applyCommon', { count: commonNames.length })),
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text',
-            onClick: () => { setInvocationFilter('updatable'); closeUpdates(); },
-          }, t('updates.onlyAvailable'))),
-        el('div', { className: 'skd-updateAuto' },
-          el(Switch, {
-            checked: autoUpdate.enabled === true,
-            label: t('updates.autoToggle'),
-            hint: t('updates.autoHint'),
-            onChange: (checked) => {
-              saveAutoUpdate({ enabled: checked, names: autoUpdate.names });
-              if (checked && autoUpdate.names.length === 0) setPickerOpen(true);
-            },
-          }, t('updates.autoToggle')),
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text', ref: chooseRef,
-            onClick: () => { setPickerOpen(true); },
-          }, t('updates.autoChoose', { count: autoUpdate.names.length }))),
-        updatesError !== '' && el('p', { className: 'skd-updateError', title: updatesError },
-          t('updates.interrupted', { done: countOf(updatesProgress.done), total: countOf(updatesProgress.total) })),
-        el('div', { className: 'skd-updateFoot' },
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text',
-            disabled: updatesChecking || updatingAll !== null,
-            onClick: () => { void checkUpdates({ refresh: true }); },
-          }, t('updates.check')),
-          availableUpdates.length > 0 && updatesDismissed === false && el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text',
-            onClick: () => { setUpdatesDismissed(true); closeUpdates(); },
-          }, t('updates.dismiss'))));
-      const updatePickerBody = el('div', { className: 'skd-updatePanelBody' },
-        el('div', { className: 'skd-updatePanelHead' },
-          el(Button, { type: 'button', className: 'skd-button', 'data-variant': 'text', onClick: closePicker },
-            t('updates.autoBack')),
-          el('span', { className: 'skd-updatePanelTitle' }, t('updates.autoPicker')),
-          el(Button, { type: 'button', className: 'skd-button', 'data-variant': 'text', onClick: closePicker },
-            t('updates.autoDone'))),
-        el('p', { className: 'skd-updateHint' }, t('updates.autoHint')),
-        el('div', { className: 'skd-updatePickerActions' },
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text',
-            onClick: () => saveAutoUpdate({ enabled: autoUpdate.enabled, names: [...autoUpdate.names, ...availableNameList] }),
-          }, t('updates.autoAll')),
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text',
-            onClick: () => saveAutoUpdate({ enabled: autoUpdate.enabled, names: [] }),
-          }, t('updates.autoNone'))),
-        availableUpdates.length === 0
-          ? el('p', { className: 'skd-updateHint' }, t('updates.autoEmpty'))
-          : el('ul', { className: 'skd-updatePickerList' }, availableUpdates.map((entry) => {
-            const name = textOf(entry.name);
-            return el('li', { key: name },
-              el('label', { className: 'skd-updatePickerItem' },
-                el(Input, {
-                  type: 'checkbox', className: 'skd-updateCheckInput',
-                  checked: autoUpdate.names.includes(name),
-                  onChange: (event) => saveAutoUpdate({
-                    enabled: autoUpdate.enabled,
-                    names: event.target.checked
-                      ? [...autoUpdate.names, name]
-                      : autoUpdate.names.filter((selected) => selected !== name),
-                  }),
-                }),
-                el('span', null, name)));
-          })));
-
-
-      // One attempt per finished check. A settings edit is not a check, so ticking a name
-      // never writes on its own, and a row that failed is not retried until the next check.
+      const toggleUpdate = (name) => { setUpdatePick((current) => toggleUpdateTarget(current, updateNameList, name)); };
+      const toggleAllUpdates = () => { setUpdatePick((current) => toggleUpdateTarget(current, updateNameList, null)); };
+      // A finished walk selects every live name; nothing is opened for the user.
+      const updateCompletedAt = countOf(updateCheck?.completedAt);
       useEffect(() => {
-        if (updatesCheckSeq <= autoAppliedSeq.current) return;
-        if (snapshot.updatesChecking === true || updatingAll !== null) return;
-        autoAppliedSeq.current = updatesCheckSeq;
-        if (autoUpdate.enabled !== true || autoTargets.length === 0) return;
-        void applyUpdates(autoTargets, { auto: true });
-      }, [updatesCheckSeq, autoUpdate, autoTargets, snapshot.updatesChecking, updatingAll, applyUpdates]);
-
-      // The picker lives inside the header popover; opening it moves focus into the list.
-      useEffect(() => {
-        if (pickerOpen === true) updatePanelRef.current?.querySelector('.skd-updatePickerItem input')?.focus?.({ preventScroll: true });
-      }, [pickerOpen]);
-      useEffect(() => {
-        if (updatesOpen === false) return undefined;
-        const onPointer = (event) => {
-          if (updateWrapRef.current?.contains(event.target)) return;
-          setUpdatesOpen(false);
-          setPickerOpen(false);
-        };
-        document.addEventListener('pointerdown', onPointer, true);
-        return () => document.removeEventListener('pointerdown', onPointer, true);
-      }, [updatesOpen]);
-      useEffect(() => {
-        if (updatesOpen === false) return undefined;
-        updatePanelRef.current?.focus({ preventScroll: true });
-        return undefined;
-      }, [updatesOpen]);
-      // Escape belongs to the popover. Capture it before the host view can act on the same key.
-      useEffect(() => {
-        if (updatesOpen === false) return undefined;
-        const onKeyDown = (event) => {
-          if (event.key !== 'Escape') return;
-          event.preventDefault();
-          event.stopPropagation();
-          setUpdatesOpen(false);
-          setPickerOpen(false);
-          updateTriggerRef.current?.focus({ preventScroll: true });
-        };
-        document.addEventListener('keydown', onKeyDown, true);
-        return () => document.removeEventListener('keydown', onKeyDown, true);
-      }, [updatesOpen]);
-
-      // One automatic check after the first successful load, when nothing was
-      // checked in the last six hours and the Host tracks at least one skill.
-      useEffect(() => {
-        if (autoChecked.current || data === null || snapshot.updatesChecking === true) return;
-        if (!updatesSupported || !shouldAutoCheck(updates, skills)) return;
-        autoChecked.current = true;
-        void checkUpdates({ refresh: false });
-      }, [data, updates, updatesSupported, skills, snapshot.updatesChecking, checkUpdates]);
+        if (updateCompletedAt === 0 || updateCheck?.status !== 'done') return;
+        setUpdatePick(null);
+      }, [updateCompletedAt, updateCheck?.status]);
 
       // DSH's translator keeps its identity when the language changes; derive localized labels each render.
       const sources = (() => {
@@ -4394,26 +4501,19 @@ window.__ModuleLoader__.load({
                 el('p', { className: 'skd-subtitle' }, t('panel.intro')),
               ),
               el('div', { className: 'skd-headerTools' },
-                tab === 'installed' && updatesSupported && el('div', { className: 'skd-updateWrap', ref: updateWrapRef },
-                  el(Button, {
-                    type: 'button', className: 'skd-updatePill', 'data-tone': updatePillTone === 'busy' ? undefined : updatePillTone,
-                    'aria-haspopup': 'dialog', 'aria-expanded': updatesOpen, 'aria-controls': updatePanelId,
-                    ref: updateTriggerRef,
-                    onClick: () => { if (updatesOpen === true) closeUpdates(); else setUpdatesOpen(true); },
-                    title: t('updates.panelTitle'),
-                  },
-                    el('span', {
-                      className: 'skd-updateDot',
-                      'data-tone': updatePillTone === 'accent' ? 'accent' : updatePillTone === 'error' ? 'error' : 'ok',
-                      'data-busy': updatesChecking ? '' : undefined,
-                      'aria-hidden': true,
-                    }),
-                    updatePillLabel),
-                  updatesOpen === true && el('div', {
-                    className: 'skd-updatePanel', role: 'dialog', 'aria-modal': false,
-                    'aria-label': t('updates.panelTitle'), id: updatePanelId, ref: updatePanelRef, tabIndex: -1,
-                    onKeyDown: (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeUpdates(); } },
-                  }, pickerOpen === true ? updatePickerBody : updateSummaryBody)),
+                updatesSupported && el(Button, {
+                  type: 'button', className: 'skd-updateTrigger', 'data-tone': updateTone,
+                  'aria-haspopup': 'dialog', 'aria-expanded': updatesOpen, ref: updateTriggerRef,
+                  onClick: () => { if (updatesOpen === true) closeUpdates(); else setUpdatesOpen(true); },
+                  title: t('updates.panelTitle'),
+                },
+                  el('span', {
+                    className: 'skd-updateTriggerDot',
+                    'data-tone': updateTone,
+                    'data-busy': updateBusy ? '' : undefined,
+                    'aria-hidden': true,
+                  }),
+                  updatePillLabel),
                 el('span', { className: 'skd-statusPill', 'data-tone': statusTone, role: 'status', title: statusLabel },
                   el('span', {
                     className: 'skd-statusDot',
@@ -4514,6 +4614,7 @@ window.__ModuleLoader__.load({
                 onPreview: setPreviewTarget,
                 frequentRule,
                 pending,
+                writesLocked,
                 filtered: hasFilters,
                 onReset: resetFilters,
                 onDiscover: () => changeTab('discover', true),
@@ -4549,6 +4650,7 @@ window.__ModuleLoader__.load({
                 view: diagnosisView,
                 setView: setDiagnosisView,
                 pending,
+                writesLocked,
                 rowNotes: objectOf(snapshot.rowNotes),
                 onPreview: setPreviewTarget,
                 onCleanup: cleanupDiagnosis,
@@ -4563,6 +4665,22 @@ window.__ModuleLoader__.load({
           ),
         ),
         previewTarget !== null && el(SkillPreview, { target: previewTarget, t, runtimes, onClose: () => setPreviewTarget(null) }),
+        updatesOpen && el(UpdateDialog, {
+          t,
+          view: updateView,
+          check: updateCheck,
+          apply: updateApply,
+          available: updateCandidates,
+          targets: updateTargets,
+          pick: updatePick,
+          checkedAt: updatesCheckedAt,
+          tracked: updateTracked,
+          onCheck: () => { void checkUpdates(); },
+          onApply: (names) => { void applyUpdates(names); },
+          onToggle: toggleUpdate,
+          onToggleAll: toggleAllUpdates,
+          onClose: closeUpdates,
+        }),
       );
     }
 
@@ -4647,6 +4765,7 @@ window.__ModuleLoader__.load({
             updateSkill: runtime.updateSkill,
             checkUpdates: runtime.checkUpdates,
             applyUpdates: runtime.applyUpdates,
+            resetUpdateReceipt: runtime.resetUpdateReceipt,
             installSkill: runtime.installSkill,
             keepSkill: runtime.keepSkill,
             cleanupSkills: runtime.cleanupSkills,

@@ -15,10 +15,12 @@ function loadClient(fetch = async () => ({ ok: true, json: async () => ({ ok: tr
     fetch, AbortController, setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout, console, URL,
   };
   vm.runInNewContext(source.replace('    // ---------------------------------------------------------------- mount',
-    '    return { filterSkills, runtimeBadge, createRuntime, shouldAutoCheck, readAutoUpdateSettings, writeAutoUpdateSettings, commonUpdateNames, autoUpdateTargets, Segmented, TabBar, usagePeriodProjection, diagnosisRows, diagnosisTally, previewFileTree, cachedPreview, rememberPreview, PREVIEW_MEMORY, originLabel, REQUEST_TIMEOUT_MS, UPDATE_CHECK_REQUEST_TIMEOUT_MS, ROW_BATCH, nextRowLimit, trapFocus, zh, en };\n    // ---------------------------------------------------------------- mount'), context);
+    '    return { filterSkills, runtimeBadge, createRuntime, trackedUpdateSkills, updateViewOf, updateCandidatesOf, updateTargetsOf, toggleUpdateTarget, canApplyUpdates, Segmented, TabBar, usagePeriodProjection, diagnosisRows, diagnosisTally, previewFileTree, cachedPreview, rememberPreview, PREVIEW_MEMORY, originLabel, REQUEST_TIMEOUT_MS, UPDATE_CHECK_REQUEST_TIMEOUT_MS, UPDATE_CHECK_CHUNK, ROW_BATCH, nextRowLimit, trapFocus, zh, en };\n    // ---------------------------------------------------------------- mount'), context);
   return api;
 }
-const { filterSkills, runtimeBadge, originLabel, REQUEST_TIMEOUT_MS, UPDATE_CHECK_REQUEST_TIMEOUT_MS, zh, en } = loadClient();
+const {
+  filterSkills, runtimeBadge, originLabel, REQUEST_TIMEOUT_MS, UPDATE_CHECK_REQUEST_TIMEOUT_MS, UPDATE_CHECK_CHUNK, zh, en,
+} = loadClient();
 const skills = [
   { name: 'beta', description: 'PDF tools', source: 'user-agents', agents: ['a'], runtimes: ['claude-code', 'codex', 'dsh'], modelInvocable: true, writable: true, usage: { count: 12, lastUsedAt: 5 } },
   { name: 'Alpha', description: '文档处理', source: 'bundled', agents: ['a', 'b'], runtimes: ['codex', 'dsh'], modelInvocable: false, writable: false, usage: { count: 2, lastUsedAt: 20 } },
@@ -399,80 +401,95 @@ test('the installation keeps one invocation switch and never writes user-invocab
   assert.equal(source.includes('userInvocable: next'), false, 'the retired /name switch cannot come back');
 });
 
-test('the automatic update check runs once per window and only when a skill is tracked', () => {
-  const { shouldAutoCheck } = loadClient();
-  const now = 1796000000000;
-  const sixHours = 6 * 60 * 60 * 1000;
-  const tracked = [{ name: 'a', installed: { source: 'github', ref: 'o/r#skills/a' }, dir: '/skills/a' }];
-  assert.equal(shouldAutoCheck(undefined, tracked, now), true, 'no block at all is due');
-  assert.equal(shouldAutoCheck({ checkedAt: 0, available: [] }, tracked, now), true);
-  assert.equal(shouldAutoCheck({ checkedAt: now - 60_000 }, tracked, now), false, 'a fresh record is left alone');
-  assert.equal(shouldAutoCheck({ checkedAt: now - sixHours + 1 }, tracked, now), false);
-  assert.equal(shouldAutoCheck({ checkedAt: now - sixHours }, tracked, now), true);
-  assert.equal(shouldAutoCheck(undefined, [{ name: 'b', installed: null, dir: '/skills/b' }], now), false,
-    'a skill with no provenance is not checked');
-  assert.equal(shouldAutoCheck(undefined, [{ name: 'c', installed: { source: 'github', ref: 'o/r' }, dir: null }], now), false,
-    'a flat skill has no directory to compare');
-  assert.equal(shouldAutoCheck(undefined, [], now), false);
+const updateCheckOf = (runtime) => runtime.store.getSnapshot().updateCheck;
+const updateApplyOf = (runtime) => runtime.store.getSnapshot().updateApply;
+const trackedCatalog = (count) => ({
+  skills: Array.from({ length: count }, (_, index) => ({
+    name: 'skill-' + String(index).padStart(2, '0'),
+    path: '/skills/skill-' + index + '/SKILL.md',
+    installed: { ref: 'owner/repo#skill-' + index },
+    dir: '/skills/skill-' + index,
+  })),
 });
 
-test('auto-update settings parse a stored blob, tolerate a broken store, and survive a save', () => {
-  const { readAutoUpdateSettings, writeAutoUpdateSettings } = loadClient();
-  const key = 'dsh-skill-dashboard:auto-update';
-  const memory = (seed) => {
-    const entries = new Map(seed === undefined ? [] : [[key, seed]]);
-    return {
-      getItem: (name) => entries.get(name) ?? null,
-      setItem: (name, value) => { entries.set(name, value); },
-    };
-  };
-  // The helpers live in the VM realm, so both directions are copied into this one before comparing.
-  const shape = (settings) => ({ enabled: settings.enabled, names: Array.from(settings.names) });
-  const off = { enabled: false, names: [] };
-
-  assert.deepEqual(shape(readAutoUpdateSettings(undefined)), off, 'a vm without localStorage stays off');
-  assert.deepEqual(shape(readAutoUpdateSettings(null)), off);
-  assert.deepEqual(shape(readAutoUpdateSettings({ getItem() { throw new Error('blocked'); } })), off, 'a throwing store stays off');
-  assert.deepEqual(shape(readAutoUpdateSettings(memory('not json'))), off, 'corrupt JSON stays off');
-  assert.deepEqual(shape(readAutoUpdateSettings(memory('[1,2]'))), off, 'a non-object payload stays off');
-  assert.deepEqual(shape(readAutoUpdateSettings(memory('{"enabled":true,"names":[" pdf ","pdf","",3],"extra":1}'))),
-    { enabled: true, names: ['pdf'] }, 'unknown fields are ignored, names are trimmed and deduped');
-
-  const storage = memory();
-  const saved = writeAutoUpdateSettings(storage, { enabled: true, names: ['alpha', 'alpha', 'beta'], extra: true });
-  assert.deepEqual(shape(saved), { enabled: true, names: ['alpha', 'beta'] });
-  assert.deepEqual(shape(readAutoUpdateSettings(storage)), shape(saved), 'a save survives a read');
-  assert.deepEqual(shape(writeAutoUpdateSettings(undefined, { enabled: true, names: ['alpha'] })),
-    { enabled: true, names: ['alpha'] }, 'a blocked write still reports the choice');
+test('the update surface derives one phase from two records, in one order', () => {
+  const { updateViewOf, canApplyUpdates } = loadClient();
+  const running = { status: 'running', done: 1, total: 4, cursor: 4, found: [], failure: null, completedAt: 0 };
+  const done = { status: 'done', done: 4, total: 4, cursor: 4, found: [], failure: null, completedAt: 9 };
+  const failed = { ...done, status: 'failed', failure: 'source-unavailable' };
+  const applying = { status: 'running', done: 1, total: 2, results: [] };
+  const applied = { status: 'done', done: 2, total: 2, results: [] };
+  assert.equal(updateViewOf({ check: running, apply: applied, availableCount: 2, checkedAt: 5 }), 'checking',
+    'a running walk outranks everything');
+  assert.equal(updateViewOf({ check: done, apply: applying, availableCount: 0, checkedAt: 5 }), 'applying',
+    'a running apply outranks a stale list');
+  assert.equal(updateViewOf({ check: done, apply: applied, availableCount: 3, checkedAt: 5 }), 'result',
+    'a finished apply outranks the list it produced');
+  assert.equal(updateViewOf({ check: done, apply: null, availableCount: 3, checkedAt: 5 }), 'review');
+  assert.equal(updateViewOf({ check: done, apply: null, availableCount: 0, checkedAt: 5 }), 'latest');
+  assert.equal(updateViewOf({ check: null, apply: null, availableCount: 0, checkedAt: 0 }), 'idle');
+  assert.equal(updateViewOf({ check: failed, apply: null, availableCount: 0, checkedAt: 0 }), 'latest',
+    'an interrupted first walk still has a result view');
+  assert.equal(updateViewOf({ check: null, apply: null, availableCount: 2, checkedAt: 0 }), 'review',
+    'a stored result opens on review without a walk');
+  assert.equal(canApplyUpdates(running, applied), false);
+  assert.equal(canApplyUpdates(done, applying), false);
+  assert.equal(canApplyUpdates(done, applied), true);
+  assert.equal(canApplyUpdates(null, null), true);
 });
 
-test('common-only names are the available skills the catalog says were called', () => {
-  const { commonUpdateNames } = loadClient();
+test('a review list prefers the Host block and keeps the walk when the read failed', () => {
+  const { updateCandidatesOf } = loadClient();
+  const shape = (rows) => Array.from(rows, (row) => [row.name, Array.from(row.changedPaths)]);
+  const block = { updates: { checkedAt: 2, available: [{ name: 'beta', changedPaths: ['a', 'b'] }] } };
+  const walk = { status: 'failed', found: [{ name: 'alpha', changedPaths: ['x'] }] };
+  assert.deepEqual(shape(updateCandidatesOf(block, walk)), [['beta', ['a', 'b']]], 'the fresh block wins');
+  assert.deepEqual(shape(updateCandidatesOf({ updates: { checkedAt: 0, available: [] } }, walk)), [['alpha', ['x']]],
+    'the walk keeps what a failed read lost');
+  assert.deepEqual(shape(updateCandidatesOf(null, walk)), [['alpha', ['x']]]);
+  assert.deepEqual(shape(updateCandidatesOf(null, null)), []);
+});
+
+test('only skills with a recorded source and a directory can be checked', () => {
+  const { trackedUpdateSkills } = loadClient();
   const catalog = [
-    { name: 'pdf', usage: { count: 4, lastUsedAt: 5 } },
-    { name: 'idle', usage: { count: 0, lastUsedAt: 9 } },
-    { name: 'unrecorded', usage: null },
-    { name: 'other', usage: { count: 2 } },
+    { name: 'gamma', installed: { ref: 'a/b' }, dir: '/skills/gamma' },
+    { name: 'Zeta', installed: { ref: 'a/z' }, dir: '/skills/Zeta' },
+    { name: 'alpha', installed: { ref: 'a/c' }, dir: '/skills/alpha' },
+    { name: 'flat', installed: { ref: 'a/d' }, dir: null },
+    { name: 'untracked', installed: null, dir: '/skills/untracked' },
+    { name: 'blank', installed: { ref: 'a/e' }, dir: '' },
+    null,
+    'not a skill',
+    { name: '', installed: { ref: 'a/f' }, dir: '/skills/blank-name' },
   ];
-  assert.deepEqual(Array.from(commonUpdateNames(catalog, ['pdf', 'idle', 'unrecorded', 'ghost'])), ['pdf']);
-  assert.deepEqual(Array.from(commonUpdateNames(catalog, new Set(['other', 'pdf']))), ['other', 'pdf'],
-    'a Set works and the available order decides');
-  assert.deepEqual(Array.from(commonUpdateNames(catalog, ['idle', 'unrecorded'])), [], 'an unused library has no 常用 subset');
-  assert.deepEqual(Array.from(commonUpdateNames([], ['pdf'])), []);
+  assert.deepEqual(Array.from(trackedUpdateSkills(catalog)), ['Zeta', 'alpha', 'gamma'],
+    'code points, like the Host, so the walk slices line up');
+  assert.deepEqual(Array.from(trackedUpdateSkills(null)), []);
 });
 
-test('auto-update targets are only the checked names that are still available', () => {
-  const { autoUpdateTargets } = loadClient();
-  const settings = { enabled: true, names: ['pdf', 'removed-since', 'alpha'] };
-  assert.deepEqual(Array.from(autoUpdateTargets(settings, ['alpha', 'pdf', 'gamma'])), ['alpha', 'pdf'],
-    'an unchecked available skill is never a target');
-  assert.deepEqual(Array.from(autoUpdateTargets({ enabled: false, names: ['pdf'] }, ['pdf'])), [], 'the switch decides');
-  assert.deepEqual(Array.from(autoUpdateTargets(settings, [])), []);
-  assert.deepEqual(Array.from(autoUpdateTargets(null, ['pdf'])), []);
-  assert.deepEqual(Array.from(autoUpdateTargets({ enabled: true, names: [] }, ['pdf'])), []);
+test('a pick follows the live list and never sends a name the Host dropped', () => {
+  const { updateTargetsOf } = loadClient();
+  assert.deepEqual(Array.from(updateTargetsOf(null, ['alpha', 'beta'])), ['alpha', 'beta'], 'null means every live name');
+  assert.deepEqual(Array.from(updateTargetsOf(['beta', 'gone'], ['alpha', 'beta'])), ['beta'], 'dead names drop out');
+  assert.deepEqual(Array.from(updateTargetsOf(['beta', 'alpha'], ['alpha', 'beta'])), ['alpha', 'beta'],
+    'the Host order decides, not the click order');
+  assert.deepEqual(Array.from(updateTargetsOf([], ['alpha'])), [], 'an empty pick stays empty');
 });
 
-test('an update check walks the Host in bounded chunks and refreshes once at the end', async () => {
+test('toggling one name or every name keeps the Host order', () => {
+  const { toggleUpdateTarget } = loadClient();
+  const names = ['alpha', 'beta', 'gamma'];
+  assert.equal(toggleUpdateTarget(['alpha'], names, null), null, 'all-on follows the live list');
+  assert.deepEqual(Array.from(toggleUpdateTarget(null, names, null)), [], 'all-off is a real choice');
+  assert.deepEqual(Array.from(toggleUpdateTarget(null, names, 'beta')), ['alpha', 'gamma']);
+  assert.deepEqual(Array.from(toggleUpdateTarget([], names, 'gamma')), ['gamma']);
+  const off = toggleUpdateTarget(null, names, 'beta');
+  assert.deepEqual(Array.from(toggleUpdateTarget(off, names, 'beta')), ['alpha', 'beta', 'gamma'],
+    'toggling twice restores the Host order');
+});
+
+test('a check walks every tracked skill fresh, in chunks of four, and lands one state read', async () => {
   const posts = [];
   const urls = [];
   const { createRuntime } = loadClient(async (url, init) => {
@@ -481,53 +498,146 @@ test('an update check walks the Host in bounded chunks and refreshes once at the
       const body = JSON.parse(init.body);
       posts.push(body);
       const nextCursor = Math.min(body.cursor + 4, 10);
-      return { ok: true, json: async () => ({ ok: true, total: 10, cursor: body.cursor, nextCursor, done: nextCursor >= 10, checked: [] }) };
+      const checked = body.cursor === 0
+        ? [
+          { name: 'skill-00', available: true, changedPaths: ['SKILL.md', 'references/a.md'] },
+          { name: 'skill-01', available: true, error: 'source-unavailable' },
+          { name: 'skill-02', available: false },
+          { name: 'skill-03', available: true, changedPaths: [] },
+        ]
+        : [];
+      return {
+        ok: true,
+        json: async () => ({ ok: true, total: 10, cursor: body.cursor, nextCursor, done: nextCursor >= 10, checked }),
+      };
     }
-    return { ok: true, json: async () => ({ ok: true, skills: [], updates: { checkedAt: 2, available: [] } }) };
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        ...trackedCatalog(10),
+        updates: {
+          checkedAt: 11,
+          available: [
+            { name: 'skill-03', changedPaths: [] },
+            { name: 'skill-00', changedPaths: ['SKILL.md', 'references/a.md'] },
+          ],
+        },
+      }),
+    };
   });
   const runtime = createRuntime();
   try {
-    const run = runtime.checkUpdates({ refresh: true });
-    assert.equal(runtime.store.getSnapshot().updatesChecking, true);
-    assert.equal(runtime.checkUpdates(), run, 'a second gesture joins the running check');
+    await runtime.refresh();
+    urls.length = 0;
+    let merged = null;
+    runtime.store.subscribe(() => {
+      const record = updateCheckOf(runtime);
+      if (record !== null && Array.isArray(record.found) && record.found.length > 0) merged = record.found;
+    });
+    const run = runtime.checkUpdates();
+    const started = updateCheckOf(runtime);
+    assert.equal(started.status, 'running');
+    assert.equal(started.total, 10, 'the tracked count is the total before the first chunk answers');
+    assert.equal(started.done, 0);
     assert.equal(await run, true);
     assert.deepEqual(posts.map((body) => [body.action, body.cursor, body.limit, body.refresh]), [
-      ['check-updates', 0, 4, true],
-      ['check-updates', 4, 4, true],
-      ['check-updates', 8, 4, true],
-    ]);
-    assert.equal(urls.at(-1), 'skill-dashboard/state', 'one state read lands the new block');
-    const snapshot = runtime.store.getSnapshot();
-    assert.equal(snapshot.updatesChecking, false);
-    assert.equal(snapshot.updatesProgress.done, 10);
-    assert.equal(snapshot.updatesProgress.total, 10);
-    assert.equal(snapshot.updatesCheckSeq, 1, 'a finished check arms the automatic apply');
-    assert.equal(snapshot.data.updates.checkedAt, 2);
+      ['check-updates', 0, UPDATE_CHECK_CHUNK, true],
+      ['check-updates', 4, UPDATE_CHECK_CHUNK, true],
+      ['check-updates', 8, UPDATE_CHECK_CHUNK, true],
+    ], 'every chunk asks for the truth, four skills at a time');
+    assert.deepEqual(posts.filter((body) => body.action !== 'check-updates'), [], 'a check never writes a skill');
+    const finished = updateCheckOf(runtime);
+    assert.equal(finished.status, 'done');
+    assert.equal(finished.done, 10);
+    assert.equal(finished.total, 10);
+    assert.equal(finished.completedAt > 0, true);
+    assert.deepEqual(Array.from(merged, (entry) => [entry.name, Array.from(entry.changedPaths)]),
+      [['skill-00', ['SKILL.md', 'references/a.md']], ['skill-03', []]],
+      'the walk keeps available rows and drops errored and unavailable ones');
+    assert.deepEqual(Array.from(finished.found), [],
+      'a landed state read makes the Host block the only truth');
+    assert.equal(urls.filter((url) => url === 'skill-dashboard/state').length, 1, 'one state read lands the block');
+    assert.equal(runtime.store.getSnapshot().data.updates.checkedAt, 11);
   } finally {
     runtime.dispose();
   }
 });
 
-test('an older Host without the check action fails quietly and clears its flag', async () => {
-  const { createRuntime } = loadClient(async (url) => {
+test('a failed chunk retries the same cursor instead of restarting the walk', async () => {
+  const cursors = [];
+  const urls = [];
+  let failed = false;
+  const { createRuntime } = loadClient(async (url, init) => {
+    urls.push(url);
     if (url.endsWith('/action')) {
-      return { ok: false, status: 400, json: async () => ({ ok: false, code: 'unknown-action', message: 'unknown action' }) };
+      const body = JSON.parse(init.body);
+      cursors.push(body.cursor);
+      if (body.cursor === 4 && failed === false) {
+        failed = true;
+        return { ok: false, status: 502, json: async () => ({ ok: false, code: 'source-unavailable' }) };
+      }
+      const nextCursor = Math.min(body.cursor + 4, 12);
+      return {
+        ok: true,
+        json: async () => ({ ok: true, total: 12, cursor: body.cursor, nextCursor, done: nextCursor >= 12, checked: [] }),
+      };
     }
-    return { ok: true, json: async () => ({ ok: true, skills: [] }) };
+    return { ok: true, json: async () => ({ ok: true, ...trackedCatalog(12), updates: { checkedAt: 5, available: [] } }) };
   });
   const runtime = createRuntime();
   try {
-    assert.equal(await runtime.checkUpdates({ refresh: true }), false);
-    const snapshot = runtime.store.getSnapshot();
-    assert.equal(snapshot.updatesChecking, false);
-    assert.equal(snapshot.updatesCheckSeq, 0, 'a failed check arms nothing');
-    assert.equal(snapshot.note, null, 'a failed check adds no error note');
+    await runtime.refresh();
+    urls.length = 0;
+    assert.equal(await runtime.checkUpdates(), true);
+    assert.deepEqual(cursors, [0, 4, 4, 8], 'the retry asks for the failed cursor again');
+    assert.equal(updateCheckOf(runtime).status, 'done');
+    assert.equal(urls.filter((url) => url === 'skill-dashboard/state').length, 1, 'one state read at the end');
   } finally {
     runtime.dispose();
   }
 });
 
-test('a transiently empty chunk is retried instead of ending the walk early', async () => {
+test('a walk that keeps failing stops at the same cursor and keeps its partial progress', async () => {
+  const cursors = [];
+  const urls = [];
+  const { createRuntime } = loadClient(async (url, init) => {
+    urls.push(url);
+    if (url.endsWith('/action')) {
+      const body = JSON.parse(init.body);
+      cursors.push(body.cursor);
+      if (body.cursor === 4) {
+        return { ok: false, status: 502, json: async () => ({ ok: false, code: 'source-rate-limited' }) };
+      }
+      const nextCursor = Math.min(body.cursor + 4, 8);
+      return {
+        ok: true,
+        json: async () => ({ ok: true, total: 8, cursor: body.cursor, nextCursor, done: false, checked: [] }),
+      };
+    }
+    return { ok: true, json: async () => ({ ok: true, ...trackedCatalog(8), updates: { checkedAt: 0, available: [] } }) };
+  });
+  const runtime = createRuntime();
+  try {
+    await runtime.refresh();
+    urls.length = 0;
+    assert.equal(await runtime.checkUpdates(), false);
+    assert.deepEqual(cursors, [0, 4, 4], 'one retry at the same cursor, then stop');
+    const finished = updateCheckOf(runtime);
+    assert.equal(finished.status, 'failed');
+    assert.equal(finished.failure, 'source-rate-limited');
+    assert.equal(finished.done, 4, 'the verdicts already written stay visible');
+    assert.equal(finished.total, 8);
+    assert.equal(finished.completedAt > 0, true);
+    assert.equal(urls.filter((url) => url === 'skill-dashboard/state').length, 1,
+      'a failed walk still re-reads the verdicts the Host already wrote');
+    assert.equal(runtime.store.getSnapshot().note, null, 'the overlay band is the error surface');
+  } finally {
+    runtime.dispose();
+  }
+});
+
+test('a collapsed chunk total is retried at the same cursor', async () => {
   const cursors = [];
   let calls = 0;
   const { createRuntime } = loadClient(async (url, init) => {
@@ -536,18 +646,25 @@ test('a transiently empty chunk is retried instead of ending the walk early', as
       cursors.push(body.cursor);
       calls += 1;
       if (calls === 2) {
-        return { ok: true, json: async () => ({ ok: true, total: 0, cursor: body.cursor, nextCursor: 0, done: true, checked: [] }) };
+        return {
+          ok: true,
+          json: async () => ({ ok: true, total: 0, cursor: body.cursor, nextCursor: 0, done: true, checked: [] }),
+        };
       }
       const nextCursor = Math.min(body.cursor + 4, 8);
-      return { ok: true, json: async () => ({ ok: true, total: 8, cursor: body.cursor, nextCursor, done: nextCursor >= 8, checked: [] }) };
+      return {
+        ok: true,
+        json: async () => ({ ok: true, total: 8, cursor: body.cursor, nextCursor, done: nextCursor >= 8, checked: [] }),
+      };
     }
-    return { ok: true, json: async () => ({ ok: true, skills: [] }) };
+    return { ok: true, json: async () => ({ ok: true, ...trackedCatalog(8), updates: { checkedAt: 0, available: [] } }) };
   });
   const runtime = createRuntime();
   try {
+    await runtime.refresh();
     assert.equal(await runtime.checkUpdates(), true);
     assert.deepEqual(cursors, [0, 4, 4], 'the collapsed cursor is retried before the walk ends');
-    assert.equal(runtime.store.getSnapshot().updatesProgress.done, 8);
+    assert.equal(updateCheckOf(runtime).done, 8);
   } finally {
     runtime.dispose();
   }
@@ -564,7 +681,10 @@ test('one check chunk runs on a wider request envelope than every other route', 
   };
   const { createRuntime } = loadClient(async (url) => {
     if (url.endsWith('/action')) {
-      return { ok: true, json: async () => ({ ok: true, total: 4, cursor: 0, nextCursor: 4, done: true, checked: [] }) };
+      return {
+        ok: true,
+        json: async () => ({ ok: true, total: 4, cursor: 0, nextCursor: 4, done: true, checked: [] }),
+      };
     }
     return { ok: true, json: async () => ({ ok: true, skills: [], updates: { checkedAt: 5, available: [] } }) };
   }, timers);
@@ -586,77 +706,60 @@ test('one check chunk runs on a wider request envelope than every other route', 
   }
 });
 
-test('a chunk the Host cannot answer restarts the walk once and then completes', async () => {
-  const cursors = [];
-  const urls = [];
-  let failed = false;
+test('check and apply are single-flight against each other', async () => {
+  let release;
+  const posts = [];
   const { createRuntime } = loadClient(async (url, init) => {
-    urls.push(url);
     if (url.endsWith('/action')) {
       const body = JSON.parse(init.body);
-      cursors.push(body.cursor);
-      if (body.cursor === 4 && failed === false) {
-        failed = true;
-        return { ok: false, status: 502, json: async () => ({ ok: false, code: 'source-unavailable' }) };
+      posts.push(body);
+      if (body.action === 'check-updates') {
+        return new Promise((resolve) => {
+          release = () => resolve({
+            ok: true,
+            json: async () => ({ ok: true, total: 4, cursor: 0, nextCursor: 4, done: true, checked: [] }),
+          });
+        });
       }
-      const nextCursor = Math.min(body.cursor + 4, 8);
-      return { ok: true, json: async () => ({ ok: true, total: 8, cursor: body.cursor, nextCursor, done: nextCursor >= 8, checked: [] }) };
+      return { ok: true, json: async () => ({ ok: true, name: body.name, changed: true }) };
     }
-    return { ok: true, json: async () => ({ ok: true, skills: [], updates: { checkedAt: 5, available: [] } }) };
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        skills: [{ name: 'alpha', path: '/skills/alpha/SKILL.md' }],
+        updates: { checkedAt: 3, available: [] },
+      }),
+    };
   });
   const runtime = createRuntime();
   try {
-    assert.equal(await runtime.checkUpdates(), true);
-    assert.deepEqual(cursors, [0, 4, 0, 4], 'the failed chunk resumes from the first unchecked skill');
-    const snapshot = runtime.store.getSnapshot();
-    assert.equal(snapshot.updatesError, null);
-    assert.equal(snapshot.updatesChecking, false);
-    assert.equal(urls.filter((url) => url === 'skill-dashboard/state').length, 1, 'one state read lands the new block');
+    await runtime.refresh();
+    const run = runtime.checkUpdates();
+    assert.equal(runtime.checkUpdates(), run, 'a second gesture joins the running walk');
+    assert.equal(await runtime.applyUpdates(['alpha']), false, 'an apply cannot start under a running walk');
+    assert.deepEqual(posts.filter((body) => body.action === 'update'), []);
+    release();
+    assert.equal(await run, true);
   } finally {
     runtime.dispose();
   }
 });
 
-test('a walk that keeps failing leaves a visible note instead of a silent stop', async () => {
-  const cursors = [];
-  const { createRuntime } = loadClient(async (url, init) => {
-    if (url.endsWith('/action')) {
-      const body = JSON.parse(init.body);
-      cursors.push(body.cursor);
-      if (body.cursor === 4) {
-        return { ok: false, status: 502, json: async () => ({ ok: false, code: 'source-rate-limited' }) };
-      }
-      return { ok: true, json: async () => ({ ok: true, total: 8, cursor: 0, nextCursor: 4, done: false, checked: [] }) };
-    }
-    return { ok: true, json: async () => ({ ok: true, skills: [], updates: { checkedAt: 0, available: [] } }) };
-  });
-  const runtime = createRuntime();
-  try {
-    assert.equal(await runtime.checkUpdates(), false);
-    assert.deepEqual(cursors, [0, 4, 0, 4], 'the retry walks the recorded chunks again and stops on the same cursor');
-    const snapshot = runtime.store.getSnapshot();
-    assert.equal(snapshot.updatesError, 'source-rate-limited', 'the panel keeps the failure so the next check is not a surprise');
-    assert.equal(snapshot.updatesChecking, false);
-    assert.equal(snapshot.updatesProgress.done, 4, 'the verdicts already written stay visible');
-  } finally {
-    runtime.dispose();
-  }
-});
-
-test('a bulk update applies every name rather than the first ten and reports its failures', async () => {
-  const list = Array.from({ length: 12 }, (_, index) => `skill-${index}`);
-  const catalog = { skills: list.map((name) => ({ name, path: `/skills/${name}` })) };
+test('an apply posts every selected name in order and reports each result', async () => {
+  const catalog = {
+    skills: ['alpha', 'beta', 'gamma'].map((name) => ({ name, path: '/skills/' + name + '/SKILL.md' })),
+  };
   const posts = [];
   const stateReads = [];
   const { createRuntime } = loadClient(async (url, init) => {
     if (url.endsWith('/action')) {
       const body = JSON.parse(init.body);
       posts.push(body);
-      if (body.action === 'update' && body.name === 'skill-7') {
+      if (body.action === 'update' && body.name === 'beta') {
         return { ok: false, status: 502, json: async () => ({ ok: false, code: 'update-failed', message: 'source unavailable' }) };
       }
-      // A write answers with the authoritative state, so a row needs no read of its own.
-      return { ok: true, json: async () => ({ ok: true, name: body.name, changed: true, state: catalog }) };
+      return { ok: true, json: async () => ({ ok: true, name: body.name, changed: true }) };
     }
     stateReads.push(url);
     return { ok: true, json: async () => ({ ok: true, ...catalog }) };
@@ -664,50 +767,133 @@ test('a bulk update applies every name rather than the first ten and reports its
   const runtime = createRuntime();
   const progress = [];
   runtime.store.subscribe(() => {
-    const running = runtime.store.getSnapshot().updatingAll;
-    if (running !== null && progress.at(-1) !== running.done) progress.push(running.done);
+    const running = updateApplyOf(runtime);
+    if (running !== null && running.status === 'running' && progress.at(-1) !== running.done) progress.push(running.done);
   });
   try {
-    assert.equal(await runtime.refresh(), true);
+    await runtime.refresh();
     stateReads.length = 0;
-    assert.equal(await runtime.applyUpdates(list), false, 'one failed row makes the receipt a failure');
-    assert.deepEqual(posts.map((body) => body.name), list, 'all twelve names are posted, not the first ten');
-    assert.deepEqual(progress, Array.from({ length: list.length + 1 }, (_, index) => index),
-      'the bar advances once per row');
-    assert.equal(stateReads.length, 1, 'one state read at the end, not one per row');
-    assert.equal(stateReads[0], 'skill-dashboard/state');
+    const applying = runtime.applyUpdates(['alpha', 'beta', 'gamma']);
+    assert.equal(await runtime.checkUpdates(), false, 'a check cannot start under a running apply');
+    assert.equal(await applying, false, 'one refused name makes the receipt a failure');
+    assert.deepEqual(posts.filter((body) => body.action !== 'update'), []);
+    assert.deepEqual(posts.map((body) => body.name), ['alpha', 'beta', 'gamma'], 'a refusal never stops the next name');
+    assert.deepEqual(posts.map((body) => body.path), [
+      '/skills/alpha/SKILL.md', '/skills/beta/SKILL.md', '/skills/gamma/SKILL.md',
+    ], 'each name carries the path the catalog listed');
+    assert.deepEqual(progress, [0, 1, 2, 3], 'the bar advances once per name');
+    assert.equal(stateReads.length, 1, 'one state read at the end');
     const snapshot = runtime.store.getSnapshot();
-    assert.equal(snapshot.updatingAll, null);
-    assert.deepEqual(
-      { key: snapshot.note.key, params: { ...snapshot.note.params } },
-      { key: 'updates.applied', params: { ok: 11, failed: 1 } },
-    );
+    assert.equal(snapshot.updateApply.status, 'done');
+    assert.equal(snapshot.updateApply.done, 3);
+    assert.deepEqual(Array.from(snapshot.updateApply.results, (entry) => ({ name: entry.name, ok: entry.ok, code: entry.code })), [
+      { name: 'alpha', ok: true, code: null },
+      { name: 'beta', ok: false, code: 'update-failed' },
+      { name: 'gamma', ok: true, code: null },
+    ]);
+    assert.equal(snapshot.note.key, 'updates.applied');
+    assert.deepEqual({ ...snapshot.note.params }, { ok: 2, failed: 1 });
+    runtime.resetUpdateReceipt();
+    assert.equal(updateApplyOf(runtime), null, 'closing a finished receipt clears it');
   } finally {
     runtime.dispose();
   }
 });
 
-test('an automatic apply touches only its names and keeps its own receipt', async () => {
+test('a dropped connection fails the remaining names without another post', async () => {
+  const catalog = {
+    skills: ['alpha', 'beta', 'gamma'].map((name) => ({ name, path: '/skills/' + name + '/SKILL.md' })),
+  };
   const posts = [];
   const { createRuntime } = loadClient(async (url, init) => {
     if (url.endsWith('/action')) {
       const body = JSON.parse(init.body);
       posts.push(body);
+      if (body.name === 'beta') throw new Error('offline');
       return { ok: true, json: async () => ({ ok: true, name: body.name, changed: true }) };
     }
-    return {
-      ok: true,
-      json: async () => ({ ok: true, skills: ['alpha', 'beta', 'gamma'].map((name) => ({ name, path: `/skills/${name}` })) }),
-    };
+    return { ok: true, json: async () => ({ ok: true, ...catalog }) };
   });
   const runtime = createRuntime();
   try {
     await runtime.refresh();
-    assert.equal(await runtime.applyUpdates(['alpha'], { auto: true }), true);
-    assert.deepEqual(posts.map((body) => body.name), ['alpha'], 'the unchecked rows are not posted');
-    const note = runtime.store.getSnapshot().note;
-    assert.equal(note.key, 'updates.appliedAuto');
-    assert.deepEqual({ ...note.params }, { ok: 1, failed: 0 });
+    assert.equal(await runtime.applyUpdates(['alpha', 'beta', 'gamma']), false);
+    assert.deepEqual(posts.map((body) => body.name), ['alpha', 'beta'], 'nothing is posted after the connection drops');
+    assert.deepEqual(
+      Array.from(updateApplyOf(runtime).results, (entry) => ({ name: entry.name, ok: entry.ok, code: entry.code })),
+      [
+        { name: 'alpha', ok: true, code: null },
+        { name: 'beta', ok: false, code: 'offline' },
+        { name: 'gamma', ok: false, code: 'offline' },
+      ],
+    );
+    assert.equal(updateApplyOf(runtime).done, 3, 'the bar still reaches the total');
+  } finally {
+    runtime.dispose();
+  }
+});
+
+test('an applied walk cannot resurrect its rows once the receipt closes', async () => {
+  const catalog = {
+    skills: ['alpha', 'beta'].map((name) => ({
+      name,
+      path: '/skills/' + name + '/SKILL.md',
+      installed: { ref: 'owner/repo#' + name },
+      dir: '/skills/' + name,
+    })),
+  };
+  let available = [];
+  const { createRuntime, updateCandidatesOf, updateViewOf } = loadClient(async (url, init) => {
+    if (url.endsWith('/action')) {
+      const body = JSON.parse(init.body);
+      if (body.action === 'check-updates') {
+        available = catalog.skills.map((skill) => ({ name: skill.name, changedPaths: ['SKILL.md'] }));
+        return {
+          ok: true,
+          json: async () => ({
+            ok: true,
+            total: catalog.skills.length,
+            cursor: 0,
+            nextCursor: catalog.skills.length,
+            done: true,
+            checked: catalog.skills.map((skill) => ({ name: skill.name, available: true, changedPaths: ['SKILL.md'] })),
+          }),
+        };
+      }
+      // A successful update clears that skill's Host record, so the next read lists nothing.
+      available = available.filter((entry) => entry.name !== body.name);
+      return { ok: true, json: async () => ({ ok: true, name: body.name, changed: true }) };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        ...catalog,
+        updates: { checkedAt: available.length > 0 ? 9 : 0, available },
+      }),
+    };
+  });
+  const runtime = createRuntime();
+  const candidates = () => Array.from(
+    updateCandidatesOf(runtime.store.getSnapshot().data, updateCheckOf(runtime)),
+    (row) => row.name,
+  );
+  try {
+    await runtime.refresh();
+    assert.equal(await runtime.checkUpdates(), true);
+    assert.deepEqual(candidates(), ['alpha', 'beta'], 'review reads the landed Host block');
+    assert.equal(await runtime.applyUpdates(['alpha', 'beta']), true);
+    runtime.resetUpdateReceipt();
+    const snapshot = runtime.store.getSnapshot();
+    assert.deepEqual(Array.from(updateCheckOf(runtime).found), [], 'the walk kept no stale copy');
+    assert.deepEqual(candidates(), [], 'the applied rows are gone from review');
+    const view = updateViewOf({
+      check: updateCheckOf(runtime),
+      apply: snapshot.updateApply,
+      availableCount: candidates().length,
+      checkedAt: snapshot.data.updates.checkedAt,
+    });
+    assert.notEqual(view, 'review', `a closed, applied run must not review its own rows (was ${view})`);
   } finally {
     runtime.dispose();
   }
