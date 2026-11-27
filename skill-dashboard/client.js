@@ -1834,7 +1834,8 @@ window.__ModuleLoader__.load({
 
       /**
        * Apply the chosen names one Host call at a time. The record is the receipt:
-       * one result per name, and a refusal never stops the names after it.
+       * one result per name, and a refusal never stops the names after it. Starting
+       * apply clears only the walk's candidate copy, not its status or failure.
        */
       const applyUpdates = async (names) => {
         const snapshot = store.getSnapshot();
@@ -1846,6 +1847,9 @@ window.__ModuleLoader__.load({
         patch({
           pending: { kind: 'update', target: targets.join(',') },
           note: null,
+          ...(objectOf(snapshot.updateCheck) === null ? {} : {
+            updateCheck: { ...snapshot.updateCheck, found: [] },
+          }),
           updateApply: { status: 'running', done: 0, total: targets.length, results: [] },
         });
         let offline = false;
@@ -1883,12 +1887,7 @@ window.__ModuleLoader__.load({
         const succeeded = results.length - failed;
         if (succeeded > 0) PREVIEW_MEMORY.clear();
         patch({ pending: null });
-        const synced = await refresh();
-        // The read after an apply is authoritative; the walk's local verdicts must not
-        // outlive it, or the rows just cleared by the Host would reappear in review.
-        if (synced === true && objectOf(store.getSnapshot().updateCheck) !== null) {
-          patch({ updateCheck: { ...store.getSnapshot().updateCheck, found: [] } });
-        }
+        await refresh();
         patch({
           updateApply: {
             status: 'done', done: targets.length, total: targets.length, results: results.map((entry) => ({ ...entry })),
@@ -2263,8 +2262,8 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * What review lists: the Host's available block, or the walk's own verdicts when the
-     * state read after it failed. The fresh block wins so an update's result is never stale.
+     * What review lists: the walk's verdicts until a state read clears them, then the
+     * Host's available block. A failed read leaves found non-empty, so new rows stay visible.
      */
     function updateCandidatesOf(data, check) {
       const block = objectOf(objectOf(data)?.updates);
@@ -2272,7 +2271,7 @@ window.__ModuleLoader__.load({
       const walk = objectOf(check) !== null && Array.isArray(check.found) ? check.found : [];
       const rows = [];
       const seen = new Set();
-      for (const entry of listed.length > 0 ? listed : walk) {
+      for (const entry of walk.length > 0 ? walk : listed) {
         const row = objectOf(entry);
         const name = textOf(row?.name);
         if (name === '' || seen.has(name)) continue;

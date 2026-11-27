@@ -436,6 +436,15 @@ test('the installation keeps one invocation switch and never writes user-invocab
 
 const updateCheckOf = (runtime) => runtime.store.getSnapshot().updateCheck;
 const updateApplyOf = (runtime) => runtime.store.getSnapshot().updateApply;
+const updateCheckShape = (record) => record === null ? null : {
+  status: record.status,
+  done: record.done,
+  total: record.total,
+  cursor: record.cursor,
+  found: Array.from(record.found ?? [], (entry) => entry.name),
+  failure: record.failure,
+  completedAt: record.completedAt,
+};
 const trackedCatalog = (count) => ({
   skills: Array.from({ length: count }, (_, index) => ({
     name: 'skill-' + String(index).padStart(2, '0'),
@@ -471,15 +480,20 @@ test('the update surface derives one phase from two records, in one order', () =
   assert.equal(canApplyUpdates(null, null), true);
 });
 
-test('a review list prefers the Host block and keeps the walk when the read failed', () => {
+test('a review list keeps walk verdicts until a state read clears them', () => {
   const { updateCandidatesOf } = loadClient();
   const shape = (rows) => Array.from(rows, (row) => [row.name, Array.from(row.changedPaths)]);
   const block = { updates: { checkedAt: 2, available: [{ name: 'beta', changedPaths: ['a', 'b'] }] } };
   const walk = { status: 'failed', found: [{ name: 'alpha', changedPaths: ['x'] }] };
-  assert.deepEqual(shape(updateCandidatesOf(block, walk)), [['beta', ['a', 'b']]], 'the fresh block wins');
-  assert.deepEqual(shape(updateCandidatesOf({ updates: { checkedAt: 0, available: [] } }, walk)), [['alpha', ['x']]],
-    'the walk keeps what a failed read lost');
-  assert.deepEqual(shape(updateCandidatesOf(null, walk)), [['alpha', ['x']]]);
+  const cleared = { ...walk, found: [] };
+  assert.deepEqual(shape(updateCandidatesOf(block, walk)), [['alpha', ['x']]],
+    'non-empty walk verdicts win over an old Host block');
+  assert.deepEqual(shape(updateCandidatesOf(block, cleared)), [['beta', ['a', 'b']]],
+    'a landed state read makes the Host block authoritative');
+  assert.deepEqual(shape(updateCandidatesOf({ updates: { checkedAt: 0, available: [] } }, cleared)), [],
+    'an empty landed Host block stays empty');
+  assert.deepEqual(shape(updateCandidatesOf(null, walk)), [['alpha', ['x']]],
+    'a missing Host block falls back to the walk');
   assert.deepEqual(shape(updateCandidatesOf(null, null)), []);
 });
 
@@ -592,6 +606,58 @@ test('a check walks every tracked skill fresh, in chunks of four, and lands one 
       'a landed state read makes the Host block the only truth');
     assert.equal(urls.filter((url) => url === 'skill-dashboard/state').length, 1, 'one state read lands the block');
     assert.equal(runtime.store.getSnapshot().data.updates.checkedAt, 11);
+  } finally {
+    runtime.dispose();
+  }
+});
+
+test('a failed post-walk state read keeps the walk as the review list', async () => {
+  const catalog = {
+    skills: [{ name: 'alpha', path: '/skills/alpha/SKILL.md', installed: { ref: 'owner/repo#alpha' }, dir: '/skills/alpha' }],
+  };
+  let failState = false;
+  const { createRuntime, updateCandidatesOf, updateViewOf } = loadClient(async (url) => {
+    if (url.endsWith('/action')) {
+      return {
+        ok: true,
+        json: async () => ({
+          ok: true, total: 1, cursor: 0, nextCursor: 1, done: true,
+          checked: [{ name: 'alpha', available: true, changedPaths: ['SKILL.md'] }],
+        }),
+      };
+    }
+    if (failState) {
+      return { ok: false, status: 503, json: async () => ({ ok: false, code: 'state-unavailable' }) };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        ...catalog,
+        updates: { checkedAt: 2, available: [{ name: 'beta', changedPaths: ['old.md'] }] },
+      }),
+    };
+  });
+  const runtime = createRuntime();
+  try {
+    await runtime.refresh();
+    failState = true;
+    assert.equal(await runtime.checkUpdates(), true, 'the walk itself completed');
+    const snapshot = runtime.store.getSnapshot();
+    const { completedAt, ...checkShape } = updateCheckShape(updateCheckOf(runtime));
+    assert.equal(completedAt > 0, true);
+    assert.deepEqual(checkShape, {
+      status: 'done', done: 1, total: 1, cursor: 1, found: ['alpha'], failure: null,
+    });
+    assert.equal(snapshot.data.updates.available[0].name, 'beta', 'the old Host block stayed in memory');
+    const candidates = updateCandidatesOf(snapshot.data, snapshot.updateCheck);
+    assert.deepEqual(Array.from(candidates, (row) => row.name), ['alpha'], 'review shows the new walk rows');
+    assert.equal(updateViewOf({
+      check: snapshot.updateCheck,
+      apply: snapshot.updateApply,
+      availableCount: candidates.length,
+      checkedAt: snapshot.data.updates.checkedAt,
+    }), 'review');
   } finally {
     runtime.dispose();
   }
@@ -806,7 +872,15 @@ test('an apply posts every selected name in order and reports each result', asyn
   try {
     await runtime.refresh();
     stateReads.length = 0;
+    const interrupted = {
+      status: 'failed', done: 1, total: 3, cursor: 1,
+      found: [{ name: 'alpha', changedPaths: ['SKILL.md'] }],
+      failure: 'source-rate-limited', completedAt: 12,
+    };
+    runtime.store.set((current) => ({ ...current, updateCheck: interrupted }));
     const applying = runtime.applyUpdates(['alpha', 'beta', 'gamma']);
+    assert.deepEqual(updateCheckShape(updateCheckOf(runtime)), { ...updateCheckShape(interrupted), found: [] },
+      'apply clears only found and keeps the interrupted check record');
     assert.equal(await runtime.checkUpdates(), false, 'a check cannot start under a running apply');
     assert.equal(await applying, false, 'one refused name makes the receipt a failure');
     assert.deepEqual(posts.filter((body) => body.action !== 'update'), []);
@@ -817,6 +891,8 @@ test('an apply posts every selected name in order and reports each result', asyn
     assert.deepEqual(progress, [0, 1, 2, 3], 'the bar advances once per name');
     assert.equal(stateReads.length, 1, 'one state read at the end');
     const snapshot = runtime.store.getSnapshot();
+    assert.deepEqual(updateCheckShape(snapshot.updateCheck), { ...updateCheckShape(interrupted), found: [] },
+      'a finished apply keeps the check successful or interrupted exactly as it was');
     assert.equal(snapshot.updateApply.status, 'done');
     assert.equal(snapshot.updateApply.done, 3);
     assert.deepEqual(Array.from(snapshot.updateApply.results, (entry) => ({ name: entry.name, ok: entry.ok, code: entry.code })), [
@@ -918,6 +994,8 @@ test('an applied walk cannot resurrect its rows once the receipt closes', async 
     assert.equal(await runtime.applyUpdates(['alpha', 'beta']), true);
     runtime.resetUpdateReceipt();
     const snapshot = runtime.store.getSnapshot();
+    assert.equal(updateCheckOf(runtime).status, 'done', 'a successful check stays successful after apply');
+    assert.equal(updateCheckOf(runtime).failure, null);
     assert.deepEqual(Array.from(updateCheckOf(runtime).found), [], 'the walk kept no stale copy');
     assert.deepEqual(candidates(), [], 'the applied rows are gone from review');
     const view = updateViewOf({
