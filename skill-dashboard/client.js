@@ -90,7 +90,15 @@ window.__ModuleLoader__.load({
       'status.ready': '已同步',
       'status.updatedAt': '更新于 {time}',
       'status.saved': '已保存',
-      'status.removed': '已删除 {name}',
+      'status.removed': '已移入回收站（诊断页可恢复）：{name}',
+      'trash.title': '回收站',
+      'trash.body': '删除会从所有读取该技能的 Agent 目录中移除；恢复会重建原目录、镜像与安装记录。',
+      'trash.empty': '回收站为空。',
+      'trash.meta': '{time} 删除 · {mirrors} 个镜像',
+      'trash.restore': '恢复 {name}',
+      'trash.restored': '已恢复 {name}',
+      'trash.restoredPartial': '已恢复 {name}，但有部分镜像或安装记录未能还原',
+      'trash.restoreAction': '恢复',
       'status.installed': '已安装 {name}',
       'status.updatedSkill': '已更新 {name}',
       'status.boundSource': '已记录 {name} 的来源',
@@ -107,7 +115,7 @@ window.__ModuleLoader__.load({
       'overview.agents': '已检测 Agent',
       'overview.calls': '累计调用',
       'installed.title': '已安装技能',
-      'installed.body': '查找、筛选本地技能并调整调用权限。',
+      'installed.body': '查找、筛选本地技能，调整模型自动调用，或彻底移除技能。',
       'installed.search': '搜索已安装技能',
       'installed.placeholder': '搜索技能名称、描述或来源…',
       'installed.results': '显示 {count} / {total} 个技能',
@@ -125,7 +133,7 @@ window.__ModuleLoader__.load({
       'installed.sort.name': '名称 A–Z',
       'installed.sort.recent': '最近使用',
       'installed.permissions': '调用权限',
-      'installed.hint': '自动调用由模型按需触发，/name 由你在对话中手动触发；共享技能的权限变更会影响全部关联 Agent。',
+      'installed.hint': '自动调用由模型按需触发；删除会从所有读取该技能的 Agent 目录中移除，并保留在回收站以便恢复。',
       'updates.check': '检查更新',
       'updates.checking': '正在检查更新 {done}/{total}',
       'updates.lastChecked': '上次检查 {time}',
@@ -165,11 +173,10 @@ window.__ModuleLoader__.load({
       'skill.updatable': '可更新',
       'skill.closed': '已停用',
       'skill.model': '自动调用',
-      'skill.user': '/name 手动',
       'skill.modelSwitchAria': '自动调用：{name}',
-      'skill.userSwitchAria': '/name 手动：{name}',
       'skill.modelHint': '允许模型根据技能描述自动决定是否调用。',
-      'skill.userHint': '允许在对话中输入 /技能名 手动调用。',
+      'skill.modelOnly': '仅模型可用',
+      'skill.modelOnlyHint': '作者设置了 user-invocable: false，因此 /name 手动调用不可用；本面板只展示，不修改此项。',
       'skill.menuAria': '更多操作：{name}',
       'skill.menu.update': '更新',
       'skill.menu.bind': '关联来源',
@@ -181,7 +188,7 @@ window.__ModuleLoader__.load({
       'skill.empty.body': '前往「发现」安装社区技能，或将 SKILL.md 放入本地技能目录。',
       'skill.emptyFiltered': '该 Agent 下暂无技能。',
       'skill.loading': '正在加载技能…',
-      'skill.removeConfirm': '删除「{name}」？对应技能目录会一并移除且无法撤销。',
+      'skill.removeConfirm': '删除「{name}」？技能及其镜像会从所有关联 Agent 的目录中移除，安装记录同时清理；可从回收站恢复。',
       'skill.removeConfirmAction': '确认删除',
       'skill.busy': '正在保存…',
       'skill.bind.inputAria': '来源引用',
@@ -378,6 +385,11 @@ window.__ModuleLoader__.load({
       'error.missing-frontmatter': 'SKILL.md 缺少元数据头，无法修改',
       'error.write-failed': '写入技能文件失败，请检查目录权限',
       'error.delete-failed': '删除技能目录失败，请检查文件占用或权限',
+      'error.trash-unavailable': '无法移入回收站，请检查目录权限与磁盘空间',
+      'error.move-failed': '无法移动技能文件，请检查文件占用、权限或跨磁盘限制',
+      'error.restore-failed': '无法恢复技能，请检查原目录与文件占用',
+      'error.unreadable-manifest': '回收站记录不完整，无法恢复',
+      'error.conflict': '原位置已存在同名文件或目录，未覆盖',
       'error.name-mismatch': '技能名与目录或来源不一致，已中止操作',
       'error.payload-too-large': '请求体过大，请减少批量选择数量后重试',
       'error.state-unavailable': '技能状态暂时无法读取，请稍后重试',
@@ -412,7 +424,15 @@ window.__ModuleLoader__.load({
       'status.ready': 'Synced',
       'status.updatedAt': 'Updated {time}',
       'status.saved': 'Saved',
-      'status.removed': 'Deleted {name}',
+      'status.removed': 'Moved {name} to Trash (restore from Diagnosis)',
+      'trash.title': 'Trash',
+      'trash.body': 'Deletion removes the skill from every agent directory that reads it; restore rebuilds the original directory, mirrors, and install record.',
+      'trash.empty': 'The trash is empty.',
+      'trash.meta': 'Deleted {time} · {mirrors} mirrors',
+      'trash.restore': 'Restore {name}',
+      'trash.restored': 'Restored {name}',
+      'trash.restoredPartial': 'Restored {name}, but some mirrors or install records could not be rebuilt',
+      'trash.restoreAction': 'Restore',
       'status.installed': 'Installed {name}',
       'status.updatedSkill': 'Updated {name}',
       'status.boundSource': 'Recorded the source of {name}',
@@ -429,7 +449,7 @@ window.__ModuleLoader__.load({
       'overview.agents': 'Detected agents',
       'overview.calls': 'Total calls',
       'installed.title': 'Installed skills',
-      'installed.body': 'Find and filter local skills, then manage invocation permissions.',
+      'installed.body': 'Find and filter local skills, adjust model auto-invoke, or remove a skill entirely.',
       'installed.search': 'Search installed skills',
       'installed.placeholder': 'Search by name, description, or source…',
       'installed.results': 'Showing {count} of {total} skills',
@@ -447,7 +467,7 @@ window.__ModuleLoader__.load({
       'installed.sort.name': 'Name A–Z',
       'installed.sort.recent': 'Recently used',
       'installed.permissions': 'Invocation permissions',
-      'installed.hint': 'Auto-invoke lets agents choose a skill automatically; /name lets you invoke it explicitly. Changes to shared skills apply to all linked agents.',
+      'installed.hint': 'Auto-invoke lets agents choose a skill automatically; deletion removes it from every agent directory that reads it and keeps a restorable copy in Trash.',
       'updates.check': 'Check for updates',
       'updates.checking': 'Checking for updates {done}/{total}',
       'updates.lastChecked': 'Last checked {time}',
@@ -487,11 +507,10 @@ window.__ModuleLoader__.load({
       'skill.updatable': 'Update available',
       'skill.closed': 'Disabled',
       'skill.model': 'Auto-invoke',
-      'skill.user': '/name manual',
       'skill.modelSwitchAria': 'Auto-invoke: {name}',
-      'skill.userSwitchAria': '/name manual: {name}',
       'skill.modelHint': 'Allow agents to invoke this skill automatically based on its description.',
-      'skill.userHint': 'Allow invoking this skill explicitly in chat with /skill-name.',
+      'skill.modelOnly': 'Model-only',
+      'skill.modelOnlyHint': 'The author set user-invocable: false, so /name invocation is unavailable; this panel only reports that field and never edits it.',
       'skill.menuAria': 'More actions: {name}',
       'skill.menu.update': 'Update',
       'skill.menu.bind': 'Link source',
@@ -503,7 +522,7 @@ window.__ModuleLoader__.load({
       'skill.empty.body': 'Install a skill from Discover, or add a SKILL.md into your local skills directory.',
       'skill.emptyFiltered': 'No skills found for this agent.',
       'skill.loading': 'Loading skills…',
-      'skill.removeConfirm': 'Delete “{name}”? Its skill folder will be removed permanently.',
+      'skill.removeConfirm': 'Delete “{name}”? The skill and its mirrors will be removed from every linked agent directory and its install record will be cleared. You can restore it from Trash.',
       'skill.removeConfirmAction': 'Delete',
       'skill.busy': 'Saving…',
       'skill.bind.inputAria': 'Source reference',
@@ -700,6 +719,11 @@ window.__ModuleLoader__.load({
       'error.missing-frontmatter': 'SKILL.md is missing frontmatter; cannot update',
       'error.write-failed': 'Failed to write skill file; check folder permissions',
       'error.delete-failed': 'Failed to delete skill folder; check permissions or open files',
+      'error.trash-unavailable': 'Could not move the skill to Trash; check folder permissions and free disk space',
+      'error.move-failed': 'Could not move the skill; check open files, permissions, or cross-volume restrictions',
+      'error.restore-failed': 'Could not restore the skill; check the original folder and open files',
+      'error.unreadable-manifest': 'The Trash record is incomplete and cannot be restored',
+      'error.conflict': 'Something already exists at the original location; it was not overwritten',
       'error.name-mismatch': 'Skill name does not match its directory or source; action aborted',
       'error.payload-too-large': 'Request payload is too large; select fewer items and try again',
       'error.state-unavailable': 'Skill catalog state is temporarily unavailable',
@@ -1659,6 +1683,30 @@ window.__ModuleLoader__.load({
         );
       };
 
+      /** Undo one deletion by its Host-issued trash id, never by a caller-supplied path. */
+      const restoreSkill = (id) => {
+        const entry = textOf(id);
+        if (entry === '') return Promise.resolve(false);
+        return runAction(
+          { action: 'restore', id: entry },
+          {
+            kind: 'restore',
+            target: entry,
+            failKey: 'trash.restoreAction',
+            success: (value) => {
+              const result = objectOf(value);
+              const name = textOf(result?.name) || entry;
+              const mirrors = objectOf(result?.mirrors);
+              const metadata = objectOf(result?.metadata);
+              const partial = countOf(mirrors?.failed) > 0
+                || textOf(metadata?.lock) === 'failed'
+                || textOf(metadata?.installed) === 'failed';
+              return { tone: 'ok', key: partial ? 'trash.restoredPartial' : 'trash.restored', params: { name } };
+            },
+          },
+        );
+      };
+
       /** `ref` links a row with no stored origin and updates it in the same Host call. */
       const updateSkill = (skill, ref) => {
         const name = textOf(skill?.name);
@@ -1989,6 +2037,7 @@ window.__ModuleLoader__.load({
         refresh,
         setInvocation,
         removeSkill,
+        restoreSkill,
         updateSkill,
         checkUpdates,
         applyUpdates,
@@ -2826,7 +2875,7 @@ window.__ModuleLoader__.load({
       ), document.body);
     }
 
-    /** One installed skill: identity, description, calls, both switches, and its menu. */
+    /** One installed skill: identity, description, calls, one switch, and its menu. */
     function SkillRowBase(props) {
       const {
         skill, t, frequent, busy, writesLocked, pathShown, confirming, runtimes, updatable,
@@ -2844,6 +2893,7 @@ window.__ModuleLoader__.load({
       const writable = skill?.writable === true;
       const modelInvocable = skill?.modelInvocable === true;
       const userInvocable = skill?.userInvocable === true;
+      const modelOnly = userInvocable === false && modelInvocable === true;
       const closed = modelInvocable === false && userInvocable === false;
       const installed = objectOf(skill?.installed);
       const origin = installed === null ? '' : textOf(installed.ref);
@@ -2890,6 +2940,7 @@ window.__ModuleLoader__.load({
                 t('skill.runtimesSome', { count: badge.count, total: badge.total })),
               frequent && el(Badge, { className: 'skd-badge', 'data-tone': 'accent' }, t('skill.frequent')),
               closed && el(Badge, { className: 'skd-badge', 'data-tone': 'muted' }, t('skill.closed')),
+              modelOnly && el(Badge, { className: 'skd-badge', 'data-tone': 'muted', title: t('skill.modelOnlyHint') }, t('skill.modelOnly')),
               writable === false && el(Badge, { className: 'skd-badge', 'data-tone': 'muted' }, t('skill.readonly')),
             ),
           ),
@@ -2917,16 +2968,6 @@ window.__ModuleLoader__.load({
                 hint: t('skill.modelHint'),
                 onChange: (next) => onToggle(skill, { modelInvocable: next }),
               }, t('skill.model')),
-            ),
-            el('div', { className: 'skd-switchRow' },
-              el(Switch, {
-                checked: userInvocable,
-                disabled: writable === false || writesLocked,
-                busy,
-                label: t('skill.userSwitchAria', { name }),
-                hint: t('skill.userHint'),
-                onChange: (next) => onToggle(skill, { userInvocable: next }),
-              }, t('skill.user')),
             ),
           ),
           el(RowMenu, {
@@ -3582,14 +3623,40 @@ window.__ModuleLoader__.load({
     }
     const DiagnosisRow = memo(DiagnosisRowBase);
 
+    /** Deleted skills stay visible here so every destructive action has an undo. */
+    function TrashSection({ entries, t, pending, onRestore }) {
+      const list = Array.isArray(entries) ? entries.map(objectOf).filter((entry) => entry !== null) : [];
+      return el('section', { className: 'skd-panel skd-trash', 'aria-label': t('trash.title') },
+        el(SectionHeading, { title: t('trash.title'), body: t('trash.body') }),
+        list.length === 0
+          ? el('p', { className: 'skd-noteLine' }, t('trash.empty'))
+          : el('ul', { className: 'skd-list', role: 'list' }, list.map((entry) => {
+            const id = textOf(entry.id);
+            const name = textOf(entry.name) || id;
+            const busy = pending?.kind === 'restore' && pending?.target === id;
+            return el('li', { key: id },
+              el('article', { className: 'skd-row', 'aria-busy': busy === true || undefined },
+                el('div', { className: 'skd-rowMain' },
+                  el('div', { className: 'skd-rowHead' }, el('span', { className: 'skd-rowName' }, name)),
+                  el('p', { className: 'skd-noteLine' }, t('trash.meta', {
+                    time: formatStamp(entry.deletedAt), mirrors: countOf(entry.mirrors),
+                  }))),
+                el('div', { className: 'skd-rowRail' },
+                  el(Button, {
+                    className: 'skd-button', disabled: pending !== null,
+                    onClick: () => onRestore(id),
+                  }, busy === true ? t('status.busy') : t('trash.restore', { name })))));
+          })));
+    }
+
     /**
      * The diagnosis queue. The Host supplies verdicts, counts and every `can.*` flag; this
      * component only filters names, holds the selection and posts the three verbs.
      */
     function DiagnosisTab(props) {
       const {
-        diagnosis, catalog, t, view, setView, pending, rowNotes,
-        onPreview, onCleanup, onKeep,
+        diagnosis, catalog, trash, t, view, setView, pending, rowNotes,
+        onPreview, onCleanup, onKeep, onRestore,
       } = props;
       const block = objectOf(diagnosis);
       const id = 'skd-diagnosis-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -3818,6 +3885,9 @@ window.__ModuleLoader__.load({
           });
         })),
         rail,
+        // An older Host publishes no trash block at all; an empty section would
+        // read as "nothing was ever deleted", which is not the same thing.
+        Array.isArray(trash) && el(TrashSection, { entries: trash, t, pending, onRestore }),
         el('details', { className: 'skd-chartDetails skd-diagnosisPolicy' },
           el('summary', null, t('diagnosis.policy')),
           el('ul', { className: 'skd-diagnosisPolicyList' },
@@ -3833,7 +3903,7 @@ window.__ModuleLoader__.load({
     /** The panel: header, tab bar, scrolling body, and the footer status line. */
     function SkillDashboardPage(props) {
       const {
-        useDashboard, t, refresh, setInvocation, removeSkill, updateSkill,
+        useDashboard, t, refresh, setInvocation, removeSkill, restoreSkill, updateSkill,
         installSkill, keepSkill, cleanupSkills, selectSource, runDiscover, dismissNote,
         checkUpdates, applyUpdates,
       } = props;
@@ -4474,6 +4544,7 @@ window.__ModuleLoader__.load({
               tab === 'diagnosis' && el(DiagnosisTab, {
                 diagnosis: objectOf(data.diagnosis),
                 catalog: skills,
+                trash: data?.trash,
                 t,
                 view: diagnosisView,
                 setView: setDiagnosisView,
@@ -4482,6 +4553,7 @@ window.__ModuleLoader__.load({
                 onPreview: setPreviewTarget,
                 onCleanup: cleanupDiagnosis,
                 onKeep: keepDiagnosis,
+                onRestore: restoreSkill,
               }),
             ),
             tabs.filter((entry) => entry.id !== tab).map((entry) => el('div', {
@@ -4571,6 +4643,7 @@ window.__ModuleLoader__.load({
             refresh: runtime.refresh,
             setInvocation: runtime.setInvocation,
             removeSkill: runtime.removeSkill,
+            restoreSkill: runtime.restoreSkill,
             updateSkill: runtime.updateSkill,
             checkUpdates: runtime.checkUpdates,
             applyUpdates: runtime.applyUpdates,

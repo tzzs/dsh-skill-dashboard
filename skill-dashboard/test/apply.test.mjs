@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readdir, readFile, rename as fsRename, rm, stat, symlink as fsSymlink, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { tarArchive } from './tar-fixture.mjs'
 
@@ -978,6 +978,248 @@ await check('an edit with no cached state does not shrink the detected runtimes'
 process.env.HOME = originalHomeEnv.HOME
 process.env.USERPROFILE = originalHomeEnv.USERPROFILE
 
+// ------------------ scenario 5b: Trash, mirror cleanup, lock cleanup, restore
+
+console.log('')
+console.log('scenario 5b: delete moves to Trash, cleans mirrors and lock, and restores')
+
+const trashHome = join(workspace, 'dsh-home-trash')
+const trashAgents = join(workspace, 'agents-home-trash')
+const trashSkills = join(trashAgents, 'skills')
+const trashCwd = join(workspace, 'trash-project')
+const claudeRoot = join(trashCwd, '.claude', 'skills')
+const codexRoot = join(trashCwd, '.codex', 'skills')
+await mkdir(trashSkills, { recursive: true })
+await mkdir(claudeRoot, { recursive: true })
+await mkdir(codexRoot, { recursive: true })
+process.env.DSH_HOME = trashHome
+process.env.DSH_AGENTS_HOME = trashAgents
+
+const mirroredPath = await writeSkill(
+  trashSkills,
+  'mirrored-skill',
+  'name: mirrored-skill\ndescription: A skill with an external mirror.\nuser-invocable: false',
+)
+const mirroredDir = join(trashSkills, 'mirrored-skill')
+const mirroredOriginal = await readFile(mirroredPath, 'utf8')
+const mirrorPath = join(claudeRoot, 'mirrored-skill')
+const aliasPath = join(codexRoot, 'alias-for-mirrored')
+let mirrorCreated = true
+try {
+  await fsSymlink(mirroredDir, mirrorPath, process.platform === 'win32' ? 'junction' : 'dir')
+} catch {
+  mirrorCreated = false
+}
+// The skills CLI links a canonical folder under whatever name a root wants, so
+// an alias whose entry name is not the skill name must be found too.
+let aliasCreated = true
+try {
+  await fsSymlink(mirroredDir, aliasPath, process.platform === 'win32' ? 'junction' : 'dir')
+} catch {
+  aliasCreated = false
+}
+const aliasCount = (mirrorCreated ? 1 : 0) + (aliasCreated ? 1 : 0)
+const createdAliases = [mirrorPath, aliasPath].filter((path, index) => (index === 0 ? mirrorCreated : aliasCreated))
+
+// A real copy in another agent root is a different skill on disk and must not
+// be mistaken for an alias to the canonical bundle.
+const copyPath = join(codexRoot, 'mirrored-skill', 'SKILL.md')
+await mkdir(dirname(copyPath), { recursive: true })
+await writeFile(copyPath, '---\nname: copied-skill\ndescription: A real copy.\n---\n\nCopy body.\n', 'utf8')
+
+const lockEntry = {
+  source: 'acme/demo',
+  sourceType: 'github',
+  sourceUrl: 'https://github.com/acme/demo.git',
+  skillPath: 'skills/mirrored-skill/SKILL.md',
+  skillFolderHash: '0123456789abcdef',
+  installedAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-02-01T00:00:00.000Z',
+}
+const otherLockEntry = { source: 'acme/other', skillPath: 'skills/other/SKILL.md', skillFolderHash: 'fedcba' }
+const lockPath = join(trashAgents, '.skill-lock.json')
+await writeFile(lockPath, JSON.stringify({ version: 3, skills: { 'mirrored-skill': lockEntry, 'other-skill': otherLockEntry } }, null, 2), 'utf8')
+
+const trashServices = new Map([['workingDirectory', { defaultDirectory: trashCwd }]])
+const trashContext = createFakeContext({ cwd: trashCwd, services: trashServices })
+apply(trashContext.ctx)
+
+let trashedId = ''
+await check('GET state starts with an empty Trash', async () => {
+  const response = await call(trashContext.routes.get('/skill-dashboard/state'))
+  assert.equal(response.status, 200)
+  assert.deepEqual(response.body.trash, [])
+  const row = response.body.skills.find((skill) => skill.name === 'mirrored-skill')
+  assert.equal(row.runtimes.includes('dsh'), true)
+  assert.equal(row.runtimes.includes('claude-code'), mirrorCreated, 'the junction is the Claude Code alias')
+})
+
+await check('POST remove moves the bundle to Trash and removes only aliases that point at it', async () => {
+  const response = await call(trashContext.routes.get('/skill-dashboard/action'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'remove', name: 'mirrored-skill', path: mirroredPath }),
+  })
+  assert.equal(response.status, 200)
+  assert.equal(response.body.ok, true)
+  assert.equal(response.body.trash.name, 'mirrored-skill')
+  assert.equal(response.body.trash.mirrors, aliasCount)
+  trashedId = response.body.trash.id
+  assert.match(trashedId, /^mirrored-skill-[0-9]{8}T[0-9]{6}-[A-Za-z0-9]{6}$/)
+  assert.equal(existsSync(mirroredDir), false, 'the canonical bundle is gone')
+  for (const alias of createdAliases) assert.equal(existsSync(alias), false, `the alias ${alias} is gone too`)
+  assert.equal(existsSync(copyPath), true, 'a real directory copy was not touched')
+
+  const manifestPath = join(response.body.trash.path, 'manifest.json')
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  assert.equal(manifest.version, 1)
+  assert.equal(manifest.name, 'mirrored-skill')
+  assert.equal(manifest.target, mirroredDir)
+  assert.equal(manifest.root, trashSkills, 'the validated root is recorded for a later restore')
+  assert.equal(manifest.lock.key, 'mirrored-skill')
+  assert.deepEqual(manifest.lock.entry, lockEntry)
+  assert.deepEqual(manifest.mirrors.map((mirror) => mirror.path).sort(), [...createdAliases].sort())
+  assert.equal(await readFile(join(response.body.trash.path, 'bundle', 'SKILL.md'), 'utf8'), mirroredOriginal)
+
+  const lock = JSON.parse(await readFile(lockPath, 'utf8'))
+  assert.equal(Object.hasOwn(lock.skills, 'mirrored-skill'), false, 'the install record cannot resurrect the skill')
+  assert.deepEqual(lock.skills['other-skill'], otherLockEntry, 'unrelated lock entries survive')
+})
+
+await check('GET state publishes the deletion and omits the removed catalog entry', async () => {
+  const response = await call(trashContext.routes.get('/skill-dashboard/state'))
+  assert.equal(response.status, 200)
+  assert.equal(response.body.skills.some((skill) => skill.name === 'mirrored-skill'), false)
+  assert.deepEqual(response.body.trash.map((entry) => entry.id), [trashedId])
+  assert.equal(response.body.trash[0].mirrors, aliasCount)
+})
+
+await check('POST restore rebuilds the bundle, its mirror, and both install records', async () => {
+  const response = await call(trashContext.routes.get('/skill-dashboard/action'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'restore', id: trashedId }),
+  })
+  assert.equal(response.status, 200)
+  assert.equal(response.body.ok, true)
+  assert.deepEqual(response.body.restored, [mirroredDir])
+  assert.equal(response.body.mirrors.failed, 0)
+  assert.equal(response.body.metadata.lock, 'restored')
+  assert.equal(await readFile(mirroredPath, 'utf8'), mirroredOriginal)
+  for (const alias of createdAliases) assert.equal(await readFile(join(alias, 'SKILL.md'), 'utf8'), mirroredOriginal)
+  assert.equal(existsSync(copyPath), true)
+  const lock = JSON.parse(await readFile(lockPath, 'utf8'))
+  assert.deepEqual(lock.skills['mirrored-skill'], lockEntry)
+  assert.deepEqual(lock.skills['other-skill'], otherLockEntry)
+
+  const state = await call(trashContext.routes.get('/skill-dashboard/state'))
+  assert.deepEqual(state.body.trash, [])
+  assert.equal(state.body.skills.some((skill) => skill.name === 'mirrored-skill'), true)
+})
+
+await check('POST restore validates ids and refuses a second restore of a consumed entry', async () => {
+  for (const id of ['', '../escape', '/absolute']) {
+    const response = await call(trashContext.routes.get('/skill-dashboard/action'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'restore', id }),
+    })
+    assert.equal(response.status, 400)
+    assert.equal(response.body.code, 'bad-request')
+  }
+  const gone = await call(trashContext.routes.get('/skill-dashboard/action'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'restore', id: trashedId }),
+  })
+  assert.equal(gone.status, 404)
+  assert.equal(gone.body.code, 'not-found')
+})
+
+await check('POST restore never overwrites a new occupant of the original path', async () => {
+  const path = await writeSkill(trashSkills, 'conflict-skill', 'name: conflict-skill\ndescription: Will conflict.')
+  const directory = join(trashSkills, 'conflict-skill')
+  const removed = await call(trashContext.routes.get('/skill-dashboard/action'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'remove', name: 'conflict-skill', path }),
+  })
+  assert.equal(removed.status, 200)
+  const id = removed.body.trash.id
+  await mkdir(directory, { recursive: true })
+  const sentinel = join(directory, 'new-occupant.txt')
+  await writeFile(sentinel, 'keep me', 'utf8')
+  const response = await call(trashContext.routes.get('/skill-dashboard/action'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'restore', id }),
+  })
+  assert.equal(response.status, 409)
+  assert.equal(response.body.code, 'conflict')
+  assert.equal(await readFile(sentinel, 'utf8'), 'keep me')
+  const state = await call(trashContext.routes.get('/skill-dashboard/state'))
+  assert.equal(state.body.trash.some((entry) => entry.id === id), true, 'a refused restore leaves the Trash entry intact')
+})
+
+await check('POST restore finds a custom root after the catalog stopped reporting it', async () => {
+  const customRoot = join(workspace, 'custom-root')
+  await mkdir(customRoot, { recursive: true })
+  const path = await writeSkill(customRoot, 'custom-skill', 'name: custom-skill\ndescription: Lives outside every default root.')
+  const directory = join(customRoot, 'custom-skill')
+  // A provider-mounted custom root is only writable while the catalog reports
+  // one of its skills; deleting the last one is exactly what makes it vanish.
+  let reported = [{
+    name: 'custom-skill',
+    description: 'Lives outside every default root.',
+    source: 'custom',
+    provider: 'filesystem',
+    path,
+    invocation: { modelInvocable: true, userInvocable: true },
+  }]
+  const customServices = new Map([
+    ['workingDirectory', { defaultDirectory: trashCwd }],
+    ['skills', { async list() { return reported } }],
+  ])
+  const customContext = createFakeContext({ cwd: trashCwd, services: customServices })
+  apply(customContext.ctx)
+  try {
+    const before = await call(customContext.routes.get('/skill-dashboard/state'))
+    assert.equal(before.body.skills.some((skill) => skill.name === 'custom-skill'), true)
+    const removed = await call(customContext.routes.get('/skill-dashboard/action'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'remove', name: 'custom-skill', path }),
+    })
+    assert.equal(removed.status, 200)
+    assert.equal(removed.body.trash.id.length > 0, true)
+    reported = []
+    // A fresh activation has no cached catalog, so the custom root is no longer
+    // derivable from a live skill. The recorded root is what makes restore work.
+    const restarted = createFakeContext({ cwd: trashCwd, services: customServices })
+    apply(restarted.ctx)
+    try {
+      const state = await call(restarted.routes.get('/skill-dashboard/state'))
+      assert.equal(state.body.skills.some((skill) => skill.name === 'custom-skill'), false)
+      const response = await call(restarted.routes.get('/skill-dashboard/action'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'restore', id: removed.body.trash.id }),
+      })
+      assert.equal(response.status, 200)
+      assert.deepEqual(response.body.restored, [directory])
+      assert.equal(existsSync(join(directory, 'SKILL.md')), true)
+    } finally {
+      for (const entry of restarted.registered) {
+        if (typeof entry.disposer === 'function') entry.disposer()
+      }
+    }
+  } finally {
+    for (const entry of customContext.registered) {
+      if (typeof entry.disposer === 'function') entry.disposer()
+    }
+  }
+})
+
 // ------------------------------- scenario 6: diagnosis, keep, and cleanup on the routes
 
 console.log('')
@@ -1119,12 +1361,12 @@ await check('POST cleanup reports one read-only failure beside one writable succ
   assert.deepEqual(succeeded, { name: 'doomed-skill', ok: true })
   const written = await readFile(doomedPath, 'utf8')
   assert.match(written, /disable-model-invocation: true/)
-  assert.match(written, /user-invocable: false/)
+  assert.doesNotMatch(written, /user-invocable:/, 'the cleanup never writes the read-only /name field')
 
   const restore = await call(fifth.routes.get('/skill-dashboard/action'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ action: 'set-invocation', path: doomedPath, modelInvocable: true, userInvocable: true }),
+    body: JSON.stringify({ action: 'set-invocation', path: doomedPath, modelInvocable: true }),
   })
   assert.equal(restore.status, 200)
   assert.equal(await readFile(doomedPath, 'utf8'), original)
@@ -1813,9 +2055,10 @@ const sixth = createFakeContext({
 })
 apply(sixth.ctx)
 
-await check('set-invocation and cleanup(mode: disable) update diagnosis immediately', async () => {
+await check('set-invocation is model-only and cleanup updates diagnosis immediately', async () => {
   const initial = await call(sixth.routes.get('/skill-dashboard/state'))
   assert.equal(initial.status, 200)
+  const originalA = await readFile(staleTargetAPath, 'utf8')
   const rowA = initial.body.diagnosis.skills.find((row) => row.name === 'stale-a')
   const rowB = initial.body.diagnosis.skills.find((row) => row.name === 'stale-b')
   assert.equal(rowA.bucket, 'cleanup')
@@ -1825,21 +2068,30 @@ await check('set-invocation and cleanup(mode: disable) update diagnosis immediat
   assert.equal(rowB.closed, false)
   assert.equal(rowB.can.disable, true)
 
+  const rejected = await call(sixth.routes.get('/skill-dashboard/action'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'set-invocation', path: staleTargetAPath, userInvocable: false }),
+  })
+  assert.equal(rejected.status, 400, 'the retired /name writer is refused, not silently ignored')
+  assert.equal(rejected.body.code, 'bad-request')
+  assert.equal(await readFile(staleTargetAPath, 'utf8'), originalA)
+
   const toggled = await call(sixth.routes.get('/skill-dashboard/action'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ action: 'set-invocation', path: staleTargetAPath, modelInvocable: false, userInvocable: false }),
+    body: JSON.stringify({ action: 'set-invocation', path: staleTargetAPath, modelInvocable: false }),
   })
   assert.equal(toggled.status, 200)
   const toggledRowA = toggled.body.diagnosis.skills.find((row) => row.name === 'stale-a')
-  assert.equal(toggledRowA.closed, true)
-  assert.equal(toggledRowA.bucket, 'dormant')
-  assert.equal(toggledRowA.can.disable, false)
+  assert.equal(toggledRowA.closed, false, '/name was never closed, so the row is not dormant')
+  assert.equal(toggledRowA.bucket, 'cleanup')
+  assert.equal(toggledRowA.can.disable, false, 'there is nothing left for the model-only switch to disable')
 
   const afterToggle = await call(sixth.routes.get('/skill-dashboard/state'))
   const cachedRowA = afterToggle.body.diagnosis.skills.find((row) => row.name === 'stale-a')
-  assert.equal(cachedRowA.closed, true)
-  assert.equal(cachedRowA.bucket, 'dormant')
+  assert.equal(cachedRowA.closed, false)
+  assert.equal(cachedRowA.bucket, 'cleanup')
   assert.equal(cachedRowA.can.disable, false)
 
   const cleaned = await call(sixth.routes.get('/skill-dashboard/action'), {
@@ -1853,14 +2105,14 @@ await check('set-invocation and cleanup(mode: disable) update diagnosis immediat
   })
   assert.equal(cleaned.status, 200)
   const cleanedRowB = cleaned.body.diagnosis.skills.find((row) => row.name === 'stale-b')
-  assert.equal(cleanedRowB.closed, true)
-  assert.equal(cleanedRowB.bucket, 'dormant')
+  assert.equal(cleanedRowB.closed, false)
+  assert.equal(cleanedRowB.bucket, 'cleanup')
   assert.equal(cleanedRowB.can.disable, false)
 
   const afterCleanup = await call(sixth.routes.get('/skill-dashboard/state'))
   const cachedRowB = afterCleanup.body.diagnosis.skills.find((row) => row.name === 'stale-b')
-  assert.equal(cachedRowB.closed, true)
-  assert.equal(cachedRowB.bucket, 'dormant')
+  assert.equal(cachedRowB.closed, false)
+  assert.equal(cachedRowB.bucket, 'cleanup')
   assert.equal(cachedRowB.can.disable, false)
 })
 

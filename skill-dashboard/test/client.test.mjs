@@ -251,27 +251,32 @@ test('both shipped dictionaries stay synchronized with runtime strings in both d
   }
 });
 
-test('the preview file count, renamed invocation switches, and Host error codes stay localized', () => {
+test('the preview file count, model-only switch, Trash, and Host errors stay localized', () => {
   assert.equal(zh['preview.fileCount'], '共 {count} 个文件');
   assert.equal(en['preview.fileCount'], '{count} files');
   assert.equal(zh['skill.model'], '自动调用');
-  assert.equal(zh['skill.user'], '/name 手动');
   assert.equal(en['skill.model'], 'Auto-invoke');
-  assert.equal(en['skill.user'], '/name manual');
   assert.equal(zh['skill.modelSwitchAria'], '自动调用：{name}');
-  assert.equal(zh['skill.userSwitchAria'], '/name 手动：{name}');
   assert.equal(en['skill.modelSwitchAria'], 'Auto-invoke: {name}');
-  assert.equal(en['skill.userSwitchAria'], '/name manual: {name}');
+  for (const dictionary of [zh, en]) {
+    assert.equal(Object.hasOwn(dictionary, 'skill.user'), false, 'the retired /name switch has no dictionary key');
+    assert.equal(Object.hasOwn(dictionary, 'skill.userSwitchAria'), false);
+    assert.equal(Object.hasOwn(dictionary, 'skill.userHint'), false);
+  }
   const errorCodes = [
     'read-only', 'source-unavailable', 'source-rate-limited', 'invalid-response',
     'preview-unavailable', 'preview-failed', 'skill-not-found', 'file-not-found',
     'bad-request', 'not-found', 'unknown-action', 'unknown-source',
     'invalid-frontmatter', 'missing-frontmatter', 'write-failed', 'delete-failed',
+    'trash-unavailable', 'move-failed', 'restore-failed', 'unreadable-manifest', 'conflict',
     'name-mismatch', 'payload-too-large', 'state-unavailable', 'internal-error',
     'already-installed', 'not-installed', 'not-installable', 'install-failed', 'update-failed',
   ];
   for (const [lang, dictionary] of [['zh', zh], ['en', en]]) {
-    for (const key of ['skill.modelHint', 'skill.userHint']) {
+    for (const key of [
+      'skill.modelHint', 'skill.modelOnly', 'skill.modelOnlyHint',
+      'trash.title', 'trash.body', 'trash.empty', 'trash.meta', 'trash.restore', 'trash.restored', 'trash.restoredPartial', 'trash.restoreAction',
+    ]) {
       assert.equal(typeof dictionary[key], 'string', `${lang}:${key} is missing`);
       assert.equal(dictionary[key].length > 0, true, `${lang}:${key} is empty`);
     }
@@ -349,6 +354,49 @@ test('mutations apply inline state or perform one authoritative refresh without 
   assert.deepEqual(urls, ['skill-dashboard/action', 'skill-dashboard/state']);
   assert.equal(runtime.store.getSnapshot().data.skills[0].modelInvocable, false);
   runtime.dispose();
+});
+
+test('a restore posts only the trash id and reports a partial rebuild honestly', async () => {
+  const bodies = [];
+  const { createRuntime } = loadClient(async (url, init) => {
+    if (String(url).endsWith('/action')) {
+      bodies.push(JSON.parse(init.body));
+      return {
+        ok: true,
+        json: async () => ({
+          ok: true, name: 'alpha', restored: ['/tmp/alpha'],
+          mirrors: { restored: 1, failed: 0 }, metadata: { lock: 'restored', installed: 'absent' },
+        }),
+      };
+    }
+    return { ok: true, json: async () => ({ ok: true, skills: [] }) };
+  });
+  const runtime = createRuntime();
+  assert.equal(await runtime.restoreSkill('alpha-20261128T051234-abc123'), true);
+  assert.deepEqual(bodies, [{ action: 'restore', id: 'alpha-20261128T051234-abc123' }], 'the Host, not the client, chooses the destination');
+  assert.equal(runtime.store.getSnapshot().note.key, 'trash.restored');
+  runtime.dispose();
+
+  const partialClient = loadClient(async (url) => (String(url).endsWith('/action')
+    ? {
+      ok: true,
+      json: async () => ({
+        ok: true, name: 'alpha',
+        mirrors: { restored: 0, failed: 1 }, metadata: { lock: 'failed', installed: 'absent' },
+      }),
+    }
+    : { ok: true, json: async () => ({ ok: true, skills: [] }) }));
+  const partial = partialClient.createRuntime();
+  assert.equal(await partial.restoreSkill('alpha-20261128T051234-abc123'), true);
+  assert.equal(partial.store.getSnapshot().note.key, 'trash.restoredPartial', 'a failed install record is not reported as a clean restore');
+  partial.dispose();
+});
+
+test('the installation keeps one invocation switch and never writes user-invocable', async () => {
+  const index = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+  assert.equal(/userInvocable:\s*body\.userInvocable/.test(index), false, 'set-invocation must not forward a user-invocable write');
+  assert.equal(source.includes("action: 'restore'"), true, 'the Trash restore action is wired');
+  assert.equal(source.includes('userInvocable: next'), false, 'the retired /name switch cannot come back');
 });
 
 test('the automatic update check runs once per window and only when a skill is tracked', () => {

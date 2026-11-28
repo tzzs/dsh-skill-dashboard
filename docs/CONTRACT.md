@@ -33,11 +33,13 @@ Package name: `@local/dsh-skill-dashboard`. Client factory id must equal the pac
   (`user-dsh`). Project roots: `<projectRoot>/.dsh/skills`, `<projectRoot>/.agents/skills`.
   Bundled skills resolve from inside `app.asar` (read-only). A skill is either
   `<root>/<name>/SKILL.md` or a flat `<root>/<name>.md`; discovery is one level deep.
-- **Disabling is native frontmatter.** `disable-model-invocation: true` keeps a skill out of
-  the model catalog and out of the `skill` loader tool; `user-invocable: false` keeps it out
-  of `/name` commands. Both live in the `SKILL.md` YAML frontmatter and are honoured
-  immediately (the filesystem provider watches roots and invalidates its catalog).
-  This is the whole "close a skill" mechanism: do not invent another one.
+- **Model invocation is native frontmatter.** `disable-model-invocation: true` keeps a skill out
+  of the model catalog and out of the `skill` loader tool. It is the **only** invocation key the
+  dashboard writes. `user-invocable: false` keeps a skill out of `/name` commands, but is
+  **read-only** here: it is absent from the Agent Skills specification, only a few hosts honour
+  it, and the panel reports an author's declaration instead of rewriting it. `set-invocation`
+  rejects a `userInvocable` field. Deletion is a separate, universal mechanism: it moves the
+  bundle out of every agent root that can read it and into a recoverable Trash entry.
 - Host services available for `ctx.get(...)`: `skills`, `agentPresets`, `agents`, `tools`,
   `webServer`, `connection`, `fs`, `session`, `sessions`.
 - `skills.list({ scope?, cwd? })` returns `SkillSummary[]`:
@@ -118,6 +120,11 @@ All responses are `application/json`. Failures use a nonzero HTTP status and
       }
     }
   ],
+  "trash": [
+    { "id": "demo-skill-20261128T051234-ab12", "name": "demo-skill",
+      "target": "C:\\Users\\you\\.agents\\skills\\demo-skill",
+      "deletedAt": 1796000000000, "kind": "directory", "mirrors": 1 }
+  ],
   "usage": {
     "totalCount": 42,
     "activeSkills": 9,
@@ -182,8 +189,9 @@ Body: `{ "action": "<name>", ... }`, `content-type: application/json`.
 
 | action | body | success result |
 |:--|:--|:--|
-| `set-invocation` | `{ path, modelInvocable?: boolean, userInvocable?: boolean }` | `{ ok: true, skill: <state.skills entry> }` |
-| `remove` | `{ name, path }` | `{ ok: true, removed: ["<abs path or dir>"] }` |
+| `set-invocation` | `{ path, modelInvocable: boolean }` | `{ ok: true, skill: <state.skills entry> }` |
+| `remove` | `{ name, path }` | `{ ok: true, removed: ["<abs path or dir>"], trash: { id, name, path, mirrors } }` |
+| `restore` | `{ id }` | `{ ok: true, name, restored: ["<abs path>"], mirrors: { restored, failed }, metadata: { lock, installed } }` |
 | `install` | `{ ref, source?, name? }` | `{ ok: true, name, path }` |
 | `update` | `{ name, path?, ref? }` | `{ ok: true, name, path, changed: boolean }` |
 | `check-updates` | `{ cursor?, limit?, refresh? }` | `{ ok: true, total, cursor, nextCursor, done, checked: [{ name, available, changedPaths, error? }], checkedAt }` |
@@ -192,7 +200,8 @@ Body: `{ "action": "<name>", ... }`, `content-type: application/json`.
 | `cleanup` | `{ mode: "disable" \| "remove", targets: [{ name, path }] }` | `{ ok: true, mode, succeeded, failed, results: [{ name, ok, code?, message? }] }` |
 
 `keep` writes or clears the one diagnosis decision the Host cannot derive, and is idempotent.
-`cleanup` is a closed loop over the existing `set-invocation` / `remove` handlers: sequential, at
+`cleanup` is a closed loop over the existing `set-invocation` (mode `disable` turns off the model
+path only) / `remove` handlers: sequential, at
 most 100 targets, always HTTP 200 for a well-formed request with one result per target, so a
 read-only row degrades instead of failing the batch. A malformed request returns 400. Neither
 action adds a route.
@@ -243,10 +252,34 @@ the payloads as well. A source without a `warm` method (the well-known archive l
 warm request; its per-skill archive download is cached by URL for ten minutes, and `refresh`
 bypasses that cache.
 
-`set-invocation` rewrites only the two frontmatter keys in the existing `SKILL.md`
-(or flat `<name>.md`), preserving every other line byte-for-byte; when a key must be
-removed it removes that line. `remove` deletes the whole skill directory (or the flat
-file) after verifying the resolved path is inside a known writable skill root.
+`set-invocation` rewrites only `disable-model-invocation` in the existing `SKILL.md`
+(or flat `<name>.md`), preserving every other line byte-for-byte, including an author's
+`user-invocable` line; when the key returns to the harness default it removes that line. A body
+carrying `userInvocable` is refused with 400 `bad-request`: that field is read-only transport,
+and silently ignoring it would be a lie about what the panel can change.
+
+`remove` is the universal, reversible deletion: after verifying the resolved path is inside a
+known writable skill root, it (1) moves the bundle to `$DSH_HOME/skill-dashboard/trash/<id>/`,
+(2) writes `manifest.json` beside it with the original path, kind, timestamp, aliases, lock entry
+and provenance record, (3) unlinks every symlink or junction in a known agent root that resolves
+to *that exact bundle* (a real directory copy is another skill and is never touched; a bundle
+that is itself a link is moved by renaming it or copying its contents and unlinking the link,
+never by deleting through it), and (4) drops the matching `$DSH_AGENTS_HOME/.skill-lock.json`
+entry and the plugin's `installed.json` record. The manifest is written before steps 3–4, so a
+crash later still leaves a restorable entry; if the manifest cannot be written the bundle is
+moved back and the request fails.
+
+`restore` takes one trash id (one path segment, `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`, no `..`),
+reads its manifest, and refuses when the entry is gone (404 `not-found`), unreadable
+(422 `unreadable-manifest`), the original root is no longer writable (403 `read-only`), or
+something already occupies the original path (409 `conflict`). Otherwise it moves the bundle
+back, rebuilds the recorded aliases (`failed` counts a link that could not be recreated, which
+does not fail the restore), restores the lock entry and the provenance record, and removes the
+trash entry. Nothing is ever overwritten or guessed: the publish step reports `conflict` instead of
+letting a rename failure fall through to a recursive delete of a directory this call did not
+create, and `metadata` says per record whether it was `restored`, `failed`, or `absent` so a
+partial restore is never reported as complete.
+
 Refuse `install`/`update`/`remove` for `writable: false` with `code: 'read-only'`.
 
 ### `POST /skill-dashboard/discover`
@@ -339,9 +372,18 @@ Errors include `bad-request` (400), `skill-not-found` / `file-not-found` (404),
   `state.updates` is derived from it (`checkedAt` is the oldest tracked record, 0 while any tracked skill is unchecked; an error record is retried after ten minutes instead of six hours).
 - **Usage listener** — `ctx.on('tools/result', (exec, result) => …)`; ignore cases where
   `exec.name !== 'skill'`, the skill name is missing, or `result.isError === true`.
-- **Invalidation** — after a pull/write/delete, the filesystem provider's watcher refreshes
+- **Invalidation** — after a pull/write/delete/restore, the filesystem provider's watcher refreshes
   its catalog on its own. Use `ctx.get('fs')` (writeText/readText/deleteFile/list) when it is
   present so the provider invalidates synchronously, and fall back to `node:fs/promises`.
+- **Trash** — one directory per deletion under `$DSH_HOME/skill-dashboard/trash/<id>/`, holding
+  `bundle/` (or `bundle.md`) and `manifest.json` (`{ version: 1, id, name, kind, target,
+  realTarget, root, deletedAt, mirrors: [{ path, kind }], lock: { path, key, entry } | null,
+  installed: object | null }`). `root` is the writable root `remove` validated, so a restore still
+  works after the catalog stopped reporting the skill. `state.trash` reads at most 40 directories,
+  newest first by directory mtime, and publishes the ten newest by `deletedAt`; a damaged manifest
+  is skipped, never fatal. Lock entries are removed only
+  for a bundle that sits exactly at `<agentsHome>/skills/<folder>` and whose recorded folder
+  agrees, and unrelated entries are preserved byte for byte in meaning.
 - `export const inject = ['webServer', 'skills']`; read optional services with `ctx.get`.
 - Never throw out of a route handler: convert to a JSON failure response.
 
@@ -405,10 +447,11 @@ ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
   verdicts already on disk stay visible; `checkedAt` is never written locally, so it stays 0
   until a walk covers every tracked skill.
 - Installed tab rows: skill name, description (2 lines, ellipsis), badges
-  (source label, the detected coding agent, `已调用 N 次`, `只读` when not writable), a switch for
-  “模型可调用” (`modelInvocable`), a secondary “/name 可调用” switch (`userInvocable`,
-  disabled when `!userInvocable && !modelInvocable` is not relevant — keep both operable),
-  and a row menu with 更新 / 删除 / 查看路径; a row that is writable but has no recorded origin
+  (source label, the detected coding agent, `已调用 N 次`, `只读` when not writable,
+  and `仅模型可用` when the author declared `user-invocable: false` while the model path is still
+  open — read-only, with the author's intent in its `title`), one switch for
+  “模型自动调用” (`modelInvocable`), and a row menu with 更新 / 删除 / 查看路径; a row that is
+  writable but has no recorded origin
   offers 关联来源 instead of 更新 and opens one inline form that links the source and updates in the
   same Host call. A row with a recorded origin shows a quiet `来源 <ref>` line under its
   description (`skill.origin` / `skill.originVersion`); an archive URL renders as its host plus
@@ -528,7 +571,9 @@ Buckets partition the catalog, in this order:
 Eligibility travels on the wire so the Client never derives it:
 
 - `can.keep` — `verdict !== 'active'`
-- `can.disable` — `writable && !closed && (verdict === 'stale' || verdict === 'unused')`
+- `can.disable` — `writable && modelInvocable && (verdict === 'stale' || verdict === 'unused')`. The
+  switch is model-only, so a row whose model path is already off has nothing left to disable even
+  when `/name` still works.
 - `can.remove` — `writable && (verdict === 'stale' || verdict === 'unused')`
 
 A read-only cleanup candidate therefore shows `只读`, offers only `保留`, and is never sent to
@@ -629,7 +674,10 @@ Structure, top to bottom:
    then `停用` / `删除` / `保留` / `清除选择`. Delete opens the same inline confirmation, naming
    the count and the first names. Nothing is sent for a row whose `can` flag is false.
 7. A `判断依据` details block restating the three thresholds and that 保留 stops the reminder.
-8. Empty states: nothing to clean (with the watch-window sentence), no selection, old Host,
+8. `回收站` section from `state.trash`, newest first: name, `{time} 删除 · {mirrors} 个镜像`, and one
+   `恢复 {name}` button. Restore sends only the id; a partial result (`mirrors.failed` or a
+   `metadata.*` of `failed`) reads `已恢复 {name}，但有部分镜像或安装记录未能还原`.
+9. Empty states: nothing to clean (with the watch-window sentence), no selection, old Host,
    offline. Never a blank panel.
 
 Bulk sends one `cleanup` request per group (disable, remove) and one `keep` request per name,

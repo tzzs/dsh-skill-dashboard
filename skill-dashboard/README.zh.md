@@ -1,6 +1,6 @@
 # 技能管理（Skills Manager）
 
-一个 DeepSeek Harness 插件，将每个 Agent 的技能集中到一处。它展示已安装的技能、哪些编程 Agent 能看到它、实际调用次数，并提供直接开关用于关闭自动调用或手动调用。
+一个 DeepSeek Harness 插件，将每个 Agent 的技能集中到一处。它展示已安装的技能、哪些编程 Agent 能看到它、实际调用次数，并提供直接开关用于关闭自动调用，以及可恢复的彻底删除。
 
 它在插件页显示为**技能管理（Skills Manager）**，在 Web UI 左侧栏的 `插件`、`自动化任务` 下方新增**技能（Skills）**入口，并在中央列打开整页面板（panel id `skill-dashboard`）。
 
@@ -13,7 +13,7 @@
 - 并行扫描各预设目录（`agentPresets` 与 `skills.list({ scope })`），被多个预设共享的技能只出现一行，页签附带已安装数量角标。
 - 从各自的技能根目录检测编程 Agent（Claude Code、Codex、Cursor、Gemini CLI、GitHub Copilot、OpenCode、Amp、Cline、Droid、Kilo Code、Kimi Code CLI、Pi、Warp、Zed、fx），并在每行标出读取它的 Agent。清单对齐 `skills` CLI 注册表（`vercel-labs/skills/src/agents.ts`），通用 `.agents/skills` 根目录对所有读取它的 Agent 生效，同时识别非通用 Agent 各自根目录下的单文件 `.md` 技能；DSH 始终能看到全部技能。
 - 显示来源（`user-agents`、`user-dsh`、`project-*`、`custom`、`bundled`）与调用次数；位于 DSH 安装目录（bundled 与 `app.asar` 内）的技能标为`只读`，插件不会修改。
-- 每行提供**自动调用**与 **`/name` 手动**两个开关，悬停显示说明；两者均关闭时标记为**已停用**。
+- 每行提供**自动调用**一个开关，悬停显示说明；作者声明了 `user-invocable: false` 时显示只读的**仅模型可用**徽章；作者把两条路径都关掉时标记为**已停用**。
 - 行菜单提供**更新**、**删除**与**查看路径**。可写但没有来源记录的技能改为显示**关联来源**：填一个引用（`multi-search-engine`、`owner/repo`、`owner/repo@分支#路径` 或 GitHub 链接），关联来源并同时完成一次更新。已有来源的技能在描述下方多一行 `来源 <ref>`；压缩包地址显示为「域名 + 技能名」，完整地址放在提示里。
 - `高频`标记标出调用次数 ≥ 3 且高于面板自身 75 分位的技能，无需打开统计页即可发现高频调用技能。
 
@@ -37,9 +37,10 @@
 - 由 Host 依据已记录的调用历史为每个技能计算结论：**使用中**（近 14 天有调用）、**近期未用**（15 至 29 天）、**久未调用**（30 天以上未调用但有过调用记录）、**从未调用**、**已保留**，以及历史不足时的**观察中**。
 - 观察窗口直接写在页面上（`观察自 <日期> · 共 <N> 天`）。从未调用的技能至少观察满 3 天才下结论；观察开始之后才新增的技能单独按自己的在库时长计算。
 - 五个互斥分组覆盖全库并带 Host 计数：**可清理 / 已停用 / 使用中 / 已保留 / 观察中**，诊断页签附带可清理数量角标。每行先展示判定证据（静默天数与调用次数、最近调用日期或已观察时长）。
-- 清理沿用插件现有能力。**停用**一次写入两个 frontmatter 键并保留磁盘文件；**删除**在行内确认后移除技能目录，并等待溯源记录落盘完成；**保留**暂停清理提醒，直到技能再次被调用。只读技能（bundled 与 `app.asar` 内）标为`只读`并只提供保留。
+- 清理沿用插件现有能力。**停用**只关闭模型自动调用并保留磁盘文件；**删除**在行内确认后把技能及其镜像移入回收站；**保留**暂停清理提醒，直到技能再次被调用。只读技能（bundled 与 `app.asar` 内）标为`只读`并只提供保留。
 - 勾选多行后可执行批量操作。批量按行降级，只读或已消失的技能单独报错，其余照常生效。删除始终需要确认，停用因为可逆而直接执行。切换调用权限与停用清理都会原子重算诊断状态。
-- 两个调用路径都已关闭的技能会进入**已停用**分组，那里仅保留**删除**操作。
+- 作者把两个调用路径都关闭的技能会进入**已停用**分组，那里仅保留**删除**操作。
+- 删除的技能按时间倒序留在页尾的**回收站**，每项显示删除时间和镜像数量。恢复会重建原目录、镜像与安装记录；原位置已有新内容时返回冲突，绝不覆盖。
 - 页尾的**判断规则**折叠区复述三个阈值与保留规则，不用读源码也能核对结论。
 
 ## 技能详情与文件预览
@@ -61,31 +62,51 @@
 - 已安装列表每帧只渲染 15 行，未完成时标记 `aria-busy`，行组件做了 memo 缓存，技能很多时也不会一次性阻塞主线程；搜索输入框即时响应，过滤结果使用延迟值渲染。
 - 诊断队列一次挂载、逐行 memo，离屏行用 `content-visibility` 跳过布局与绘制；行回调保持稳定，后台状态刷新不会给每行换新 props，滚动不写 React 状态。
 - 发现结果行使用 memo，安装与预览回调保持稳定；空查询的热门列表单独标注，输入关键词或后台快照刷新不会重渲染这些行。
-- 全部 25 个 Host 错误码均已在 `locale/en.json` 和 `locale/zh.json` 中本地化，用户界面文案不含内部 Host 术语。
+- 全部 30 个 Host 错误码均已在 `locale/en.json` 和 `locale/zh.json` 中本地化，用户界面文案不含内部 Host 术语。
 
-## “关闭技能”是怎么实现的
+## “模型自动调用”是怎么实现的
 
-DSH 不需要单独的启用开关字段，文件系统技能提供方原生识别这两个 frontmatter 键。
+DSH 不需要单独的启用开关字段，文件系统技能提供方原生识别两个 frontmatter 键，但本插件只写其中一个。
 
 ```yaml
 ---
 name: code-review
 description: …
-disable-model-invocation: true   # 从模型目录与 `skill` 工具中隐藏
-user-invocable: false            # 从 `/skill` 手势中隐藏
+disable-model-invocation: true   # 本面板写入：从模型目录与 `skill` 工具中隐藏
+user-invocable: false            # 本面板只读：从 `/name` 手势中隐藏
 ---
 ```
 
-开关执行的是**逐字节精确的 frontmatter 修改**。
+`disable-model-invocation` 是唯一可写项，开关执行的是**逐字节精确的 frontmatter 修改**。
 
-- 关闭**自动调用**会写入 `disable-model-invocation: true`（恢复默认时删掉这一行）。`SKILL.md` 其余内容（描述、嵌套 `metadata`、CRLF 换行）逐字节保留；重新打开会还原成完全相同的文件（已在 65 个真实 skill × 3 次编辑上验证，并在真实 `code-review` 上用 SHA-256 比对通过）。
+- 关闭**自动调用**会写入 `disable-model-invocation: true`（恢复默认时删掉这一行）。`SKILL.md` 其余内容（描述、嵌套 `metadata`、CRLF 换行，以及作者写的 `user-invocable` 行）逐字节保留；重新打开会还原成完全相同的文件（已在 65 个真实 skill × 3 次编辑上验证，并在真实 `code-review` 上用 SHA-256 比对通过）。
 - 提供方会监听技能目录，因此该 skill 在 Agent 下一次 `agent/pre-step` 就离开模型目录；之后再调用
   `skill` 会得到 `skill "<name>" is not available for model invocation`。
 - 因为它是一次文件编辑：`git diff` 看得见、重启后依然有效、也可以手工还原。重新开启不依赖本插件
   是否加载。
 
+`user-invocable` 是**只读**的。它不属于 Agent Skills 规范，只有实现了它的宿主才会遵守，所以面板把作者写的
+`user-invocable: false` 显示为**仅模型可用**徽章，从不改写那一行；`POST set-invocation` 收到
+`userInvocable` 字段会直接拒绝，而不是静默忽略。
+
 被多个预设共享的 skill 文件会影响所有相关预设；行上的 Agent 标记告诉你哪些编程 Agent 读取它，
 也就是改动前的影响范围。
+
+## “删除”是怎么实现的
+
+删除是 frontmatter 无法表达的动作，也是唯一能对从未实现 `disable-model-invocation` 的 Agent 生效的手段。
+`POST remove` 会把技能移入 `$DSH_HOME/skill-dashboard/trash/<id>/`，并在旁边写一份清单。
+
+- **镜像**：本插件已知的 Agent 根目录（`.claude/skills`、`.codex/skills`、`.cursor/skills`、
+  `.config/opencode/skills`、两个 canonical `.agents/skills` 根等）中，所有解析到**同一个技能目录**的
+  symlink / junction 都会一并移除。真实目录里的副本是磁盘上的另一份技能，绝不会触碰；如果技能本身是
+  junction，就移动这个链接或复制其内容，绝不顺着链接递归删除目标。
+- **安装记录**：删除 `<agentsHome>/.skill-lock.json` 中对应的条目，防止后续 `skills update` 把技能装回来；
+  同时移除插件自己的 `installed.json` 溯源。无关的 lock 条目保持不变。
+- **恢复**：诊断页按时间倒序展示回收站。`POST restore` 会把技能移回原位置、重建记录的镜像、还原两份
+  安装记录。原位置已经有新内容时返回 `conflict`，绝不覆盖；清单缺失或损坏时拒绝恢复，不猜测路径。
+
+因此没有任何文件会被直接删掉，误删只需在回收站里点一次恢复。
 
 ## 数据源
 
@@ -115,7 +136,7 @@ Host 环境里已有 `GITHUB_TOKEN` / `GH_TOKEN` 时会带上。
 |:--|:--|
 | `index.js` | Host：`StateCache` SWR 生命周期、并行目录与 Agent 扫描、用量存储、两个源适配、四个精确 HTTP 路由 |
 | `client.js` | Client：侧栏图标、面板、页签、骨架屏加载、预览弹层、单层 DSH 原生样式（无构建步骤、无 JSX） |
-| `locale/*.json` | 插件页显示的 `meta.title` / `meta.description`、界面字典与 25 个本地化错误码 |
+| `locale/*.json` | 插件页显示的 `meta.title` / `meta.description`、界面字典与 30 个本地化错误码 |
 | `icon.svg` | 原创图标：36×36 透明底，由宿主底板承载，浅色与深色主题下均与其它插件一致 |
 | `cordis.patch.yml` | 插入 `skill-dashboard` 的 Host 行 |
 | `test/*.mjs` | 客户端、辅助函数、路由、预览、统计周期、诊断断言脚本及手动实测脚本 |

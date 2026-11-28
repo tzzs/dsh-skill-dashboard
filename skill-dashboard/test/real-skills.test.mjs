@@ -162,16 +162,17 @@ await check('default-flag skills round-trip byte-for-byte through the editor', a
     if (parsed.modelInvocable !== true || parsed.userInvocable !== true) {
       // A skill already switched off: the editor must still be a no-op for the
       // current values, and must restore the same resolved flags after a flip.
-      const noop = applyInvocationEdit(text, { modelInvocable: parsed.modelInvocable, userInvocable: parsed.userInvocable })
+      const noop = applyInvocationEdit(text, { modelInvocable: parsed.modelInvocable })
       assert.equal(noop.ok, true)
       assert.equal(noop.changed, false, `${file} rewrote a no-op edit`)
       assert.equal(noop.text, text)
-      const flipped = applyInvocationEdit(text, { modelInvocable: true, userInvocable: true })
+      const flipped = applyInvocationEdit(text, { modelInvocable: true })
       assert.equal(flipped.ok, true)
-      const back = applyInvocationEdit(flipped.text, {
-        modelInvocable: parsed.modelInvocable,
-        userInvocable: parsed.userInvocable,
-      })
+      const flippedFlags = parseSkillFrontmatter(flipped.text)
+      assert.equal(flippedFlags.ok, true)
+      assert.equal(flippedFlags.modelInvocable, true)
+      assert.equal(flippedFlags.userInvocable, parsed.userInvocable, `${file} changed user-invocable`)
+      const back = applyInvocationEdit(flipped.text, { modelInvocable: parsed.modelInvocable })
       const backFlags = parseSkillFrontmatter(back.text)
       assert.equal(backFlags.ok, true)
       assert.equal(backFlags.modelInvocable, parsed.modelInvocable)
@@ -181,7 +182,7 @@ await check('default-flag skills round-trip byte-for-byte through the editor', a
     }
     for (const change of [
       { modelInvocable: false },
-      { userInvocable: false },
+      { modelInvocable: false, userInvocable: true },
       { modelInvocable: false, userInvocable: false },
     ]) {
       const applied = applyInvocationEdit(text, change)
@@ -189,9 +190,10 @@ await check('default-flag skills round-trip byte-for-byte through the editor', a
       assert.equal(applied.changed, true, `${file} reported no change for ${JSON.stringify(change)}`)
       const flags = parseSkillFrontmatter(applied.text)
       assert.equal(flags.ok, true)
-      if (change.modelInvocable !== undefined) assert.equal(flags.modelInvocable, change.modelInvocable)
-      if (change.userInvocable !== undefined) assert.equal(flags.userInvocable, change.userInvocable)
-      const restored = applyInvocationEdit(applied.text, { modelInvocable: true, userInvocable: true })
+      assert.equal(flags.modelInvocable, false)
+      // `user-invocable` is read-only: whatever the author declared survives.
+      assert.equal(flags.userInvocable, parsed.userInvocable, `${file} changed user-invocable`)
+      const restored = applyInvocationEdit(applied.text, { modelInvocable: true })
       assert.equal(restored.ok, true)
       assert.equal(restored.text, text, `${file} did not restore byte-for-byte`)
     }

@@ -11,7 +11,10 @@ It appears as **Skills Manager / 技能管理** in the Plugins page, adds a **Sk
 - Scans preset catalogs in parallel (`agentPresets` and `skills.list({ scope })`), so a skill visible to one or many presets appears once, with an installed count badge on the tab.
 - Detects coding agents that read skill directories (Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Amp, Cline, Droid, Kilo Code, Kimi Code CLI, Pi, Warp, Zed, and fx) from their own skill roots, and labels each row with the agents that read it. The table mirrors the `skills` CLI registry (`vercel-labs/skills/src/agents.ts`). Canonical `.agents/skills` roots count for every agent that reads them, flat `.md` skills inside non-universal runtimes' own roots are recognized, and DSH sees every catalog skill.
 - Shows source (`user-agents`, `user-dsh`, `project-*`, `custom`, `bundled`), call count, and a `Read-only` (`只读`) badge for skills inside the DSH installation (bundled skills and `app.asar` entries), which the plugin refuses to modify.
-- Provides two switches per row (**Auto-invoke / 自动调用** and **`/name` manual / `/name` 手动**), each with a hover hint, and marks skills as **Disabled / 已停用** when both paths are off.
+- Provides one switch per row (**Auto-invoke / 自动调用**) with a hover hint, a read-only
+  **Model-only / 仅模型可用** badge when an author declared `user-invocable: false`, and row
+  actions for update, delete, and path. A skill whose author closed both paths reads
+  **Disabled / 已停用**.
 - Row menu actions include **Update / 更新**, **Delete / 删除**, and **Show path / 查看路径**. A writable row with no recorded origin offers **Link source / 关联来源** instead: one reference (`multi-search-engine`, `owner/repo`, `owner/repo@branch#path`, or a GitHub URL) links the skill to its source and updates it in the same call. A tracked row shows a quiet `From <ref>` line under its description; an archive URL reads as its host plus the archived skill name, with the full URL in the tooltip.
 - A `Frequent` (`高频`) badge marks skills above the 75th percentile with at least three calls, so an over-eager skill stands out without opening the Usage tab.
 
@@ -36,9 +39,13 @@ It appears as **Skills Manager / 技能管理** in the Plugins page, adds a **Sk
 - Computes one verdict per catalog skill on the Host from recorded call history. Verdicts are **In use (使用中)** for calls in the last 14 days, **Idle recently (近期未用)** for 15 to 29 days, **Unused (久未调用)** for 30 days or more with a prior call, **Never used (从未调用)**, **Kept (已保留)**, and **Observing (观察中)** when watched too briefly to judge.
 - Prints the observation window explicitly (`Observed since <date> · <N> days` / `观察自 <date> · 共 <N> 天`). A skill is only marked never used after three days of observation, and a skill added after observation started gets its own shorter window.
 - Partitions the catalog into five mutually exclusive buckets with Host counts: **Clean up (可清理)**, **Disabled (已停用)**, **In use (使用中)**, **Kept (已保留)**, and **Observing (观察中)**. The Diagnosis tab shows the cleanup count as a badge, and each row leads with its recorded evidence.
-- Cleanup reuses the plugin's existing actions. **Disable (停用)** flips both invocation keys in one write while keeping the skill on disk, **Delete (删除)** removes the skill directory after an inline confirmation and awaits provenance persistence, and **Keep (保留)** pauses reminders until the skill is called again. Read-only skills (bundled and `app.asar`) show `Read-only` and offer Keep only.
+- Cleanup reuses the plugin's existing actions. **Disable (停用)** turns the model path off in one
+  write while keeping the skill on disk, **Delete (删除)** moves the skill and its aliases to the
+  Trash after an inline confirmation, and **Keep (保留)** pauses reminders until the skill is
+  called again. Read-only skills (bundled and `app.asar`) show `Read-only` and offer Keep only.
 - Select multiple rows to act on a batch. Batches degrade per row so a read-only or missing skill reports its own error while the remaining rows succeed. Delete always confirms; disable does not because it is reversible. Both `set-invocation` and `cleanup(mode: 'disable')` recompute diagnosis state atomically.
-- Skills with both invocation paths disabled move into **Disabled (已停用)**, where only **Delete (删除)** remains.
+- Skills with both invocation paths disabled by their author move into **Disabled (已停用)**, where only **Delete (删除)** remains.
+- Deleted skills wait in a **Trash (回收站)** section at the bottom of the tab, newest first, each with its deletion time and mirror count. Restore rebuilds the directory, its aliases, and its install record, and never overwrites a new occupant.
 - **Diagnosis rules (判断规则)** inside the tab restates the thresholds and keep rule so you can audit every verdict without reading source code.
 
 ## Skill details and file preview
@@ -115,38 +122,66 @@ then reloading the page.
   props, and scrolling never writes React state.
   Discover result rows are memoized with stable install and preview verbs; typing a query or a
   snapshot tick does not re-render them. An empty-query popular listing is labeled separately.
-- All 25 Host error codes are localized in `locale/en.json` and `locale/zh.json`, and
+- All 30 Host error codes are localized in `locale/en.json` and `locale/zh.json`, and
   user-facing copy avoids internal Host terminology.
 
-## How "closing" a skill works
+## How the model switch works
 
 There is no separate enabled/disabled flag in DSH, and there does not need to be. The
-filesystem skill provider already understands two frontmatter keys.
+filesystem skill provider already understands two frontmatter keys, but only one of them is
+writable here.
 
 ```yaml
 ---
 name: code-review
 description: …
-disable-model-invocation: true   # hidden from the model catalog and the `skill` tool
-user-invocable: false            # hidden from `/skill` gestures
+disable-model-invocation: true   # written by this panel: hidden from the model catalog and the `skill` tool
+user-invocable: false            # read-only here: hidden from `/name` gestures
 ---
 ```
 
-The switch performs a **byte-exact frontmatter edit**.
+`disable-model-invocation` is the only key the panel writes, and the switch performs a
+**byte-exact frontmatter edit**.
 
 - Turning **Auto-invoke (自动调用)** off writes `disable-model-invocation: true` (or removes the
   line when it returns to the default). Everything else in `SKILL.md` (description, nested
-  `metadata`, CRLF endings) is preserved byte for byte, and turning it back on restores the
-  original file (verified against 65 real skills × 3 edits, and live on `code-review` with a
-  matching SHA-256).
+  `metadata`, CRLF endings, an author's `user-invocable` line) is preserved byte for byte, and
+  turning it back on restores the original file (verified against 65 real skills × 3 edits, and
+  live on `code-review` with a matching SHA-256).
 - The provider watches its roots, so the skill leaves the model catalog at the agent's next
   `agent/pre-step`; calling `skill` for it afterwards answers
   `skill "<name>" is not available for model invocation`.
 - Because the edit is a file edit, it is visible to `git diff`, survives restarts, and can be
   reverted by hand. Re-enabling never depends on this plugin being loaded.
 
+`user-invocable` is **read-only**. It is not part of the Agent Skills specification — only hosts
+that implement it honour it — so the panel reports an author's `user-invocable: false` as a
+**Model-only** badge and never rewrites that line. `POST set-invocation` refuses a `userInvocable`
+field instead of silently ignoring it.
+
 A skill file shared by several presets affects all of them; the row's agent badge shows which
 coding agents read it before you flip the switch.
+
+## How deletion works
+
+Deletion is the one action a frontmatter key cannot express, and the only one that reaches agents
+which never learned `disable-model-invocation`. `POST remove` therefore moves the bundle into
+`$DSH_HOME/skill-dashboard/trash/<id>/` and records a manifest next to it.
+
+- **Aliases.** Every symlink or junction in the agent roots this plugin knows (`.claude/skills`,
+  `.codex/skills`, `.cursor/skills`, `.config/opencode/skills`, the canonical `.agents/skills`
+  roots, …) that resolves to *this exact bundle* is unlinked. A directory that merely holds a copy
+  is a different skill on disk and is never touched, and a bundle that is itself a junction is
+  moved by renaming the link or copying its contents — never by deleting through it.
+- **Install records.** A matching `<agentsHome>/.skill-lock.json` entry is dropped, so a later
+  `skills update` cannot resurrect the skill, and the plugin's own `installed.json` record is
+  removed. Unrelated lock entries are left alone.
+- **Restore.** The Diagnosis tab lists the Trash newest first. `POST restore` moves the bundle
+  back, rebuilds the recorded aliases, and puts both install records back. It refuses with
+  `conflict` when something new occupies the original path, and repairs nothing by approximation:
+  a missing or unreadable manifest is a refusal, not a guess.
+
+Nothing is deleted outright, so a mistaken delete costs one click in the Trash.
 
 ## Sources and endpoints
 
