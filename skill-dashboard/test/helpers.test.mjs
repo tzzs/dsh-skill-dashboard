@@ -149,15 +149,28 @@ test('applyInvocationEdit removes the key when the value returns to the default'
   assert.equal(back.text, PLAIN)
 })
 
-test('applyInvocationEdit handles user-invocable independently', () => {
-  const edited = applyInvocationEdit(PLAIN, { userInvocable: false })
-  assert.match(edited.text, /\nuser-invocable: false\n---\n/)
-  assert.equal(parseSkillFrontmatter(edited.text).modelInvocable, true)
-  assert.equal(parseSkillFrontmatter(edited.text).userInvocable, false)
-  const both = applyInvocationEdit(edited.text, { modelInvocable: false })
-  assert.match(both.text, /disable-model-invocation: true\nuser-invocable: false\n---\n/)
+test('applyInvocationEdit treats user-invocable as read-only and preserves its exact line', () => {
+  const ignored = applyInvocationEdit(PLAIN, { userInvocable: false })
+  assert.equal(ignored.ok, true)
+  assert.equal(ignored.changed, false)
+  assert.equal(ignored.text, PLAIN)
+
+  const source = PLAIN.replace('description: Does a demo thing.\n', 'description: Does a demo thing.\nuser-invocable: false\n')
+  const both = applyInvocationEdit(source, { modelInvocable: false, userInvocable: true })
+  assert.equal(both.ok, true)
+  assert.match(both.text, /user-invocable: false\ndisable-model-invocation: true\n---\n/)
+  assert.equal(parseSkillFrontmatter(both.text).modelInvocable, false)
+  assert.equal(parseSkillFrontmatter(both.text).userInvocable, false)
+
+  // Turning the model path back on never rewrites the author's declaration,
+  // even when the caller still sends the old userInvocable field.
   const restored = applyInvocationEdit(both.text, { modelInvocable: true, userInvocable: true })
-  assert.equal(restored.text, PLAIN)
+  assert.equal(restored.text, source)
+
+  const crlfSource = source.replace(/\n/g, '\r\n')
+  const crlfBoth = applyInvocationEdit(crlfSource, { modelInvocable: false })
+  assert.ok(crlfBoth.text.includes('user-invocable: false\r\ndisable-model-invocation: true\r\n---\r\n'))
+  assert.equal(crlfBoth.text.includes('\n\n'), false, 'no bare LF may be introduced')
 })
 
 test('applyInvocationEdit never disturbs nested frontmatter or CRLF endings', () => {

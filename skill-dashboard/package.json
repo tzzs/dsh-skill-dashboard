@@ -9,7 +9,7 @@
     "test:live": "node test/real-skills.test.mjs",
     "ci": "npm run check && npm test"
   },
-  "description": "Skills Manager for DeepSeek Harness: manage local agent skills and invocation permissions, discover community skills, inspect usage trends, and diagnose unused skills.",
+  "description": "Skills Manager for DeepSeek Harness: manage local agent skills, model auto-invoke, and recoverable deletion, discover community skills, inspect usage trends, and diagnose unused skills.",
   "license": "MIT",
   "author": "tzzs",
   "homepage": "https://github.com/tzzs/dsh-skill-dashboard#readme",

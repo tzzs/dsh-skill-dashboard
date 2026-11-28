@@ -123,3 +123,11 @@ Host 在兼容原 14 天响应的基础上新增 60 天 usage.history 与 usage.
 本轮 Modern Web Guidance 应用：accordion 指南 “Do not add arrow key navigation”——目录用原生 disclosure，保留 Enter/Space 和正常 Tab，而不冒充需要 roving tabindex 的 ARIA tree；dialog 指南 “The browser returns it to the invoker”——浮层改为记录触发按钮并在关闭时手动返回焦点；responsive-table 指南 “people using only a keyboard can consistently scroll the table”——给内滚动区域名称和键盘入口；sortable-table 指南 “currently sorted column only”——仅活动表头设置 aria-sort，支持原生自定义命令和不支持 Invoker 时的点击回退，React 稳定 key 保留行节点身份。
 
 完整接口和上限见 `docs/CONTRACT.md`，使用说明见插件 README。本轮包含 Host 变更，已安装实例需要重启 DSH 加载新代码；仅刷新页面不会可靠地重载 Host 模块。
+
+## 本轮：收敛为一个开关，删除改为回收站
+
+`user-invocable` 不在 Agent Skills 规范里，只有实现了它的宿主才认识；本机 141 个技能中也没有一个声明 `user-invocable: false`。为它保留一个可写开关，既没有使用场景，也会让用户误以为关闭后对所有 Agent 生效。因此已安装行只保留**模型自动调用**一个开关；作者声明的 `user-invocable: false` 降级为只读的**仅模型可用**徽章。Host 的 `set-invocation` 不再接受 `userInvocable`，前端也不会再发送它；已有那一行在切换自动调用时逐字节留在原位置。
+
+删除改成真正跨 Agent 的动作：Host 先把 bundle 移入 `$DSH_HOME/skill-dashboard/trash/<id>/`，再移除所有指向它的 symlink / junction，清理对应的 skills CLI lock 条目与插件溯源记录，并写一份可恢复清单。真实目录副本不会被当作镜像删除；技能自身是 junction 时也不会顺着链接递归删除目标。诊断页页尾新增**回收站**，按时间倒序列出删除记录与镜像数量，恢复会重建 bundle、镜像和两份安装记录；原位置已有新内容时返回 `conflict`，绝不覆盖。
+
+`npm run ci` 新增的路由场景覆盖：镜像只删别名不删真实副本、lock 只删对应条目、bundle 与清单落盘、state.trash 发布、恢复后 bundle/镜像/lock 全部还原、恢复 id 不能穿越、重复恢复返回 404、原位置冲突返回 409 且保留新内容。客户端回归覆盖词典键同步、移除 `/name` 文案与错误码本地化。

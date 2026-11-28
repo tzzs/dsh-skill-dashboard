@@ -13,7 +13,8 @@
  * @module @local/dsh-skill-dashboard
  */
 
-import { copyFile, lstat, mkdir, open, opendir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { constants as fsConstants } from 'node:fs'
+import { copyFile, lstat, mkdir, mkdtemp, open, opendir, readdir, readFile, realpath, rename, rm, stat, symlink, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -222,8 +223,27 @@ const LEGACY_INVOCATION_KEYS = {
 }
 
 const KEY_MODEL = 'disable-model-invocation'
+/**
+ * `user-invocable` is **read-only** here. It is not part of the Agent Skills
+ * spec, so only a handful of hosts honour it and a file edit is the only way to
+ * express it; the dashboard reports what an author declared and never rewrites
+ * the line. The switch it used to stand for was removed — a field nothing in
+ * the wild writes does not earn a writer.
+ */
 const KEY_USER = 'user-invocable'
 const TOP_LEVEL_KEY = /^([A-Za-z0-9_][A-Za-z0-9_.-]*)[ \t]*:(.*)$/
+
+/** Trash layout under `$DSH_HOME/skill-dashboard/`: one directory per deletion. */
+const TRASH_DIRECTORY = 'trash'
+const TRASH_MANIFEST = 'manifest.json'
+const TRASH_BUNDLE_DIRECTORY = 'bundle'
+const TRASH_BUNDLE_FILE = 'bundle.md'
+const TRASH_MANIFEST_VERSION = 1
+/** Manifests read per state build, and the entries published to the panel. */
+const TRASH_SCAN_LIMIT = 40
+const TRASH_LIST_LIMIT = 10
+/** One deletion id is a single path segment, never a traversal. */
+const TRASH_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 
 /** File kinds fetched from a registry when installing a skill. */
 const TEXT_EXTENSIONS = new Set([
@@ -705,16 +725,19 @@ export function parseSkillFrontmatter(text) {
 }
 
 /**
- * Rewrite only `disable-model-invocation` and `user-invocable` inside the
- * leading frontmatter block, preserving every other line byte-for-byte.
+ * Rewrite only `disable-model-invocation` inside the leading frontmatter block,
+ * preserving every other line byte-for-byte.
  *
- * A key is removed when its value returns to the Harness default (`model:
- * true`, `user: true`); otherwise it is written as a single canonical line at
- * the end of the block. The result is re-parsed before it is handed back, so a
- * caller never writes a file the provider would reject.
+ * The key is removed when the skill returns to the Harness default and written
+ * as one canonical line otherwise. A `user-invocable` line is never touched: the
+ * dashboard reports that field but does not own it, so toggling the model path
+ * must leave an author's declaration exactly where it was. The result is
+ * re-parsed before it is handed back, so a caller never writes a file the
+ * provider would reject.
  *
  * @param {string} text - complete file text.
  * @param {{ modelInvocable?: boolean, userInvocable?: boolean }} change - requested flags.
+ *   `userInvocable` is accepted for source compatibility and ignored.
  * @returns {{ ok: true, text: string, changed: boolean } |
  *   { ok: false, code: string, message: string }} the rewritten text.
  */
@@ -722,8 +745,7 @@ export function applyInvocationEdit(text, change) {
   const parsed = parseSkillFrontmatter(text)
   if (parsed.ok !== true) return parsed
   const modelInvocable = change?.modelInvocable === undefined ? parsed.modelInvocable : change.modelInvocable === true
-  const userInvocable = change?.userInvocable === undefined ? parsed.userInvocable : change.userInvocable === true
-  if (modelInvocable === parsed.modelInvocable && userInvocable === parsed.userInvocable) {
+  if (modelInvocable === parsed.modelInvocable) {
     return { ok: true, text, changed: false }
   }
   const lines = splitTextLines(text)
@@ -733,12 +755,10 @@ export function applyInvocationEdit(text, change) {
   const kept = []
   for (let index = block.open + 1; index < block.close; index += 1) {
     const key = TOP_LEVEL_KEY.exec(lines[index].text)?.[1]
-    if (key === KEY_MODEL || key === KEY_USER) continue
+    if (key === KEY_MODEL) continue
     kept.push(lines[index])
   }
-  const appended = []
-  if (modelInvocable === false) appended.push({ text: `${KEY_MODEL}: true`, eol })
-  if (userInvocable === false) appended.push({ text: `${KEY_USER}: false`, eol })
+  const appended = modelInvocable === false ? [{ text: `${KEY_MODEL}: true`, eol }] : []
   if (appended.length > 0 && kept.length > 0) {
     const last = kept[kept.length - 1]
     if (last.eol === '') kept[kept.length - 1] = { text: last.text, eol }
@@ -753,8 +773,11 @@ export function applyInvocationEdit(text, change) {
   if (verified.ok !== true) {
     return failure('invalid-frontmatter', `refusing to write a broken frontmatter: ${verified.message}`)
   }
-  if (verified.modelInvocable !== modelInvocable || verified.userInvocable !== userInvocable) {
+  if (verified.modelInvocable !== modelInvocable) {
     return failure('invalid-frontmatter', 'the rewritten frontmatter does not resolve to the requested flags')
+  }
+  if (verified.userInvocable !== parsed.userInvocable) {
+    return failure('invalid-frontmatter', 'the rewrite would have changed the user-invocation policy')
   }
   return { ok: true, text: rewritten, changed: rewritten !== text }
 }
@@ -814,6 +837,21 @@ export function isProtectedInstallPath(candidate, installRoots) {
 export function skillDirectoryOf(path) {
   if (typeof path !== 'string' || path.length === 0) return null
   return basename(path).toLowerCase() === 'skill.md' ? dirname(path) : null
+}
+
+/**
+ * Link flavor `fs.symlink` needs to rebuild one recorded mirror.
+ *
+ * Windows only offers a junction for directories, and a directory junction is
+ * the one form that works without Developer Mode or elevation, so a recorded
+ * directory alias is rebuilt as a junction there.
+ *
+ * @param {'dir'|'file'} kind - what the link points at.
+ * @returns {'dir'|'file'|'junction'} the platform-specific type argument.
+ */
+function linkTypeOf(kind) {
+  if (process.platform !== 'win32') return kind === 'dir' ? 'dir' : 'file'
+  return kind === 'dir' ? 'junction' : 'file'
 }
 
 /**
@@ -1696,7 +1734,9 @@ function diagnoseRow(entry, record, context) {
     closed,
     writable,
     can: {
-      disable: writable && !closed && removable,
+      // Disabling is model-only: a row whose model path is already off has
+      // nothing left for the dashboard to turn off, even if /name still works.
+      disable: writable && entry.modelInvocable === true && removable,
       remove: writable && removable,
       keep: verdict !== 'active',
     },
@@ -3537,6 +3577,7 @@ export function apply(ctx) {
         agents,
         runtimes,
         skills: merged,
+        trash: await describeTrash(),
         usage: summarizeUsage(usageState, now),
         diagnosis: diagnoseSkills(merged, usageState, { now, since: usageState.since, presence }),
         updates: describeUpdates(updatesState, merged),
@@ -3664,6 +3705,458 @@ export function apply(ctx) {
     }
   }
 
+  // ------------------------------------------------------------------ trash
+
+  /** One deletion record per `remove` lives under this root. */
+  const trashRoot = () => join(dshHome, 'skill-dashboard', TRASH_DIRECTORY)
+
+  /** Whether one path exists, without caring what it is. */
+  const pathExists = async (path) => {
+    try {
+      await lstat(path)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * Absolute roots in which a coding agent may keep an alias of a skill.
+   *
+   * This is the same registry `detectAgentRuntimes` reads, plus the two
+   * canonical `.agents/skills` roots, so a mirror is only ever looked for where
+   * an agent actually looks.
+   *
+   * @returns {string[]} absolute root directories.
+   */
+  const mirrorRoots = () => {
+    const cwd = workspaceDirectory() ?? process.cwd()
+    const context = { home: homedir(), cwd, agentsHome, dshHome }
+    const seen = new Map()
+    const add = (path) => {
+      if (typeof path !== 'string' || path.length === 0 || !isAbsolute(path)) return
+      const key = normalizePathKey(path)
+      if (key.length === 0 || seen.has(key)) return
+      seen.set(key, path)
+    }
+    for (const runtime of RUNTIME_REGISTRY) {
+      for (const entry of runtime.roots) add(runtimeRootPath(entry, context))
+    }
+    add(join(agentsHome, 'skills'))
+    add(join(cwd, '.agents', 'skills'))
+    return [...seen.values()]
+  }
+
+  /**
+   * Alias entries in other agent roots that resolve to one bundle.
+   *
+   * Only a symbolic link or junction counts: a directory that holds a copy is a
+   * different skill on disk and is never touched. A mirror is what makes a
+   * deletion leak — removing the canonical directory alone leaves a dangling
+   * junction behind and the other agents' catalogs stale — so `remove` takes
+   * these with it and the trash manifest remembers how to rebuild them.
+   *
+   * @param {string} target - absolute bundle path (directory or flat file).
+   * @returns {Promise<{ path: string, kind: 'dir'|'file' }[]>} aliases to remove.
+   */
+  const mirrorsOf = async (target) => {
+    const real = normalizePathKey(await resolvedPath(target))
+    const found = []
+    const seen = new Set()
+    for (const root of mirrorRoots()) {
+      let entries
+      try {
+        entries = await readdir(root, { withFileTypes: true, encoding: 'utf8' })
+      } catch {
+        continue
+      }
+      for (const entry of entries) {
+        // A `Dirent` reports the link itself, so this costs no extra stat per
+        // entry and finds aliases named anything at all — the skills CLI links
+        // a canonical folder into other roots under that root's own name.
+        if (!entry.isSymbolicLink()) continue
+        const candidate = join(root, entry.name)
+        const key = normalizePathKey(candidate)
+        if (key === normalizePathKey(target) || seen.has(key)) continue
+        if (normalizePathKey(await resolvedPath(candidate)) !== real) continue
+        let kind = 'file'
+        try {
+          if ((await stat(candidate)).isDirectory()) kind = 'dir'
+        } catch {
+          continue
+        }
+        seen.add(key)
+        found.push({ path: candidate, kind })
+      }
+    }
+    return found
+  }
+
+  /**
+   * The skills CLI lock entry that describes one bundle, or null.
+   *
+   * Only a bundle that sits exactly at `<agentsHome>/skills/<folder>` may own a
+   * lock entry, and the entry's recorded folder has to agree: dropping a record
+   * that describes another directory would make an unrelated install look
+   * uninstalled.
+   *
+   * @param {string} directory - the skill directory being removed.
+   * @param {string} [name] - the name its frontmatter declares.
+   * @returns {Promise<{ path: string, key: string, entry: object } | null>} the record.
+   */
+  const skillLockEntryOf = async (directory, name) => {
+    if (normalizePathKey(dirname(directory)) !== normalizePathKey(installRoot())) return null
+    const folder = basename(directory)
+    const lock = await readSkillLock()
+    if (!isRecord(lock) || !isRecord(lock.skills)) return null
+    for (const key of [...new Set([folder, name])]) {
+      if (typeof key !== 'string' || key.length === 0 || !Object.hasOwn(lock.skills, key)) continue
+      const entry = lock.skills[key]
+      if (!isRecord(entry)) continue
+      if (typeof entry.skillPath === 'string') {
+        const segments = entry.skillPath.replace(/\\/g, '/').replace(/^\.\//, '').split('/').filter((part) => part.length > 0)
+        if (segments[segments.length - 1]?.toLowerCase() !== 'skill.md') continue
+        const recorded = segments.slice(0, -1).pop()
+        if (recorded !== undefined && recorded !== folder) continue
+      }
+      return { path: join(agentsHome, '.skill-lock.json'), key, entry }
+    }
+    return null
+  }
+
+  /** Atomic rewrite of the skills CLI lock; its mtime is the cache key. */
+  const writeSkillLock = async (lock) => {
+    // The destination is always this profile's lock file: a manifest records
+    // the entry it removed, never a path the dashboard would write to.
+    const path = join(agentsHome, '.skill-lock.json')
+    try {
+      await writeTextAtomic(path, `${JSON.stringify(lock, null, 2)}\n`)
+      return true
+    } catch (error) {
+      log.warn(`skill-dashboard: could not update the skills CLI lock: ${errorMessage(error)}`)
+      return false
+    } finally {
+      skillLockCache.at = 0
+    }
+  }
+
+  /** Remove one recorded lock entry, so a later `skills update` cannot resurrect the skill. */
+  const dropSkillLockEntry = async (record) => {
+    if (!isRecord(record) || typeof record.key !== 'string') return false
+    const lock = await readSkillLock()
+    if (!isRecord(lock) || !isRecord(lock.skills)) return false
+    if (!Object.hasOwn(lock.skills, record.key)) return false
+    delete lock.skills[record.key]
+    return writeSkillLock(lock)
+  }
+
+  /** Put one recorded lock entry back, and say whether it actually landed. */
+  const putSkillLockEntry = async (record) => {
+    if (!isRecord(record) || typeof record.key !== 'string' || !isRecord(record.entry)) return false
+    const lock = await readSkillLock()
+    if (!isRecord(lock) || !isRecord(lock.skills)) return false
+    lock.skills[record.key] = record.entry
+    return writeSkillLock(lock)
+  }
+
+  /**
+   * The recorded origin of one installed skill, or null.
+   *
+   * A record only describes the directory it was written for: a same-named
+   * skill in another root must never inherit — or lose — someone else's record,
+   * so a stored `path` has to agree with the directory being handled.
+   *
+   * @param {string} name - the skill name.
+   * @param {string | null} directory - the directory the record must describe.
+   * @returns {Promise<object | null>} the record.
+   */
+  const installedRecordOf = async (name, directory) => {
+    if (typeof name !== 'string' || name.length === 0) return null
+    try {
+      const installed = await installedStore.load()
+      if (!isRecord(installed.skills) || !Object.hasOwn(installed.skills, name)) return null
+      const record = installed.skills[name]
+      if (!isRecord(record)) return null
+      const storedPath = typeof record.path === 'string' && record.path.length > 0 ? record.path : null
+      if (storedPath !== null) {
+        if (typeof directory !== 'string' || normalizePathKey(storedPath) !== normalizePathKey(directory)) return null
+      }
+      return record
+    } catch {
+      return null
+    }
+  }
+
+  /** Drop the dashboard's own provenance record for one directory. */
+  const dropInstalledRecord = async (name, directory) => {
+    if (typeof name !== 'string' || name.length === 0) return false
+    if ((await installedRecordOf(name, directory)) === null) return false
+    try {
+      const installed = await installedStore.load()
+      delete installed.skills[name]
+      installedStore.schedule()
+      await installedStore.flush()
+      return true
+    } catch (error) {
+      log.warn(`skill-dashboard: provenance cleanup failed: ${errorMessage(error)}`)
+      return false
+    }
+  }
+
+  /** Put one provenance record back. */
+  const putInstalledRecord = async (name, record) => {
+    if (typeof name !== 'string' || name.length === 0 || !isRecord(record)) return false
+    try {
+      const installed = await installedStore.load()
+      if (!isRecord(installed.skills)) installed.skills = {}
+      installed.skills[name] = record
+      installedStore.schedule()
+      await installedStore.flush()
+      return true
+    } catch (error) {
+      log.warn(`skill-dashboard: provenance restore failed: ${errorMessage(error)}`)
+      return false
+    }
+  }
+
+  /**
+   * Move one bundle, falling back to a copy when a rename cannot cross a volume.
+   *
+   * @param {string} from - current absolute path.
+   * @param {string} to - destination absolute path, expected to be absent.
+   * @param {'directory'|'file'} kind - what is being moved.
+   * @returns {Promise<{ ok: true, via: string } | { ok: false, code: string, message: string }>} outcome.
+   */
+  const moveSkillBundle = async (from, to, kind) => {
+    // A bundle may itself be a junction into another store (`ego-browser` is
+    // one). Never hand that to moveStagedTree's copy fallback: removing a
+    // junction recursively is a well-known way to delete somebody else's data.
+    // If a rename is impossible, copy its contents and unlink the junction.
+    let link = false
+    try {
+      link = (await lstat(from)).isSymbolicLink()
+    } catch {
+      // The caller verified the source; an unreadable entry fails at rename.
+    }
+    if (kind === 'directory' && !link) return moveStagedTree(from, to)
+    try {
+      await rename(from, to)
+      return { ok: true, via: 'rename' }
+    } catch (renameError) {
+      try {
+        if (kind === 'directory') {
+          const copied = await copyTree(from, to, resolveTreeIo())
+          if (copied.ok !== true) throw copied.error
+        } else {
+          await copyFile(from, to)
+        }
+        await unlink(from)
+        return { ok: true, via: 'copy' }
+      } catch (copyError) {
+        await rm(to, { recursive: true, force: true }).catch(() => {})
+        return { ok: false, code: 'move-failed', message: `${errorMessage(renameError)}; ${errorMessage(copyError)}` }
+      }
+    }
+  }
+
+  /** One filesystem-safe, sortable prefix for a deletion. */
+  const trashEntryPrefix = (name) => {
+    const slug = String(name)
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/^[-.]+|[-.]+$/g, '')
+      .slice(0, 48) || 'skill'
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+$/, '')
+    return `${slug}-${stamp}-`
+  }
+
+  /**
+   * Publish one trashed bundle at its original path without replacing anything.
+   *
+   * The caller checked the path absent moments earlier, but a concurrent write
+   * can land in between, and a rename onto an existing directory fails in a
+   * platform-dependent way. Never let such a failure fall through to a
+   * recursive delete of a directory this operation did not create: report
+   * `conflict` instead, and only remove a destination this call made itself.
+   *
+   * @param {string} from - the bundle inside the trash entry.
+   * @param {string} to - the original absolute path, verified absent.
+   * @param {'directory'|'file'} kind - what is being published.
+   * @returns {Promise<{ ok: true } | { ok: false, code: string, message: string }>} outcome.
+   */
+  const publishBundle = async (from, to, kind) => {
+    try {
+      await rename(from, to)
+      return { ok: true }
+    } catch (renameError) {
+      if (renameError?.code !== 'EXDEV') {
+        return { ok: false, code: 'conflict', message: `the original path is occupied: ${errorMessage(renameError)}` }
+      }
+    }
+    if (kind === 'directory') {
+      try {
+        await mkdir(to)
+      } catch (error) {
+        return { ok: false, code: 'conflict', message: `the original path is occupied: ${errorMessage(error)}` }
+      }
+      const copied = await copyTree(from, to, resolveTreeIo())
+      if (copied.ok !== true) {
+        await rm(to, { recursive: true, force: true }).catch(() => {})
+        return { ok: false, code: 'restore-failed', message: `the skill could not be copied back: ${errorMessage(copied.error)}` }
+      }
+      await rm(from, { recursive: true, force: true }).catch(() => {})
+      return { ok: true }
+    }
+    try {
+      await copyFile(from, to, fsConstants.COPYFILE_EXCL)
+    } catch (error) {
+      return { ok: false, code: error?.code === 'EEXIST' ? 'conflict' : 'restore-failed', message: `the skill could not be copied back: ${errorMessage(error)}` }
+    }
+    await unlink(from).catch(() => {})
+    return { ok: true }
+  }
+
+  /**
+   * Move one bundle out of every agent's reach and record how to put it back.
+   *
+   * Order matters: the manifest is written as soon as the bundle lands in the
+   * trash, before anything else is touched, so a failure at any later step
+   * still leaves a restorable entry rather than an orphaned directory.
+   *
+   * @param {{ target: string, kind: 'directory'|'file', name: string, directory: string|null, root: string }} request - what to remove.
+   * @returns {Promise<{ ok: true, id: string, path: string, mirrors: number } |
+   *   { ok: false, code: string, message: string }>} the trash record.
+   */
+  const trashSkill = async ({ target, kind, name, directory, root }) => {
+    const real = await resolvedPath(target)
+    const mirrors = await mirrorsOf(target)
+    const lockEntry = kind === 'directory' && typeof directory === 'string' ? await skillLockEntryOf(directory, name) : null
+    const installed = await installedRecordOf(name, directory)
+    let entryPath
+    try {
+      await mkdir(trashRoot(), { recursive: true })
+      // `mkdtemp` creates the entry atomically with a unique suffix, so two
+      // deletions of the same skill in the same second can never share — or
+      // later remove — one directory.
+      entryPath = await mkdtemp(join(trashRoot(), trashEntryPrefix(name.length > 0 ? name : basename(target))))
+    } catch (error) {
+      return { ok: false, code: 'trash-unavailable', message: `the trash directory cannot be created: ${errorMessage(error)}` }
+    }
+    const id = basename(entryPath)
+    const bundlePath = join(entryPath, kind === 'directory' ? TRASH_BUNDLE_DIRECTORY : TRASH_BUNDLE_FILE)
+    const moved = await moveSkillBundle(target, bundlePath, kind)
+    if (moved.ok !== true) {
+      // The entry holds nothing but a directory this call created.
+      await rm(entryPath, { recursive: true, force: true }).catch(() => {})
+      return { ok: false, code: moved.code ?? 'delete-failed', message: moved.message ?? 'the skill could not be moved to the trash' }
+    }
+    const manifest = {
+      version: TRASH_MANIFEST_VERSION,
+      id,
+      name,
+      kind,
+      target,
+      // The root goes on the wire so a restore still works after the catalog
+      // stopped reporting the skill — that is exactly what a deletion does.
+      root: typeof root === 'string' && isAbsolute(root) ? root : dirname(target),
+      realTarget: real,
+      deletedAt: Date.now(),
+      mirrors,
+      lock: lockEntry,
+      installed,
+    }
+    try {
+      await writeTextAtomic(join(entryPath, TRASH_MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`)
+    } catch (error) {
+      // Without a manifest the entry cannot be restored, so undo the move. If
+      // the undo itself fails, the bundle is the only copy left: keep the entry
+      // and say where it is instead of deleting it.
+      const rolled = await moveSkillBundle(bundlePath, target, kind)
+      if (rolled.ok === true) {
+        await rm(entryPath, { recursive: true, force: true }).catch(() => {})
+        return { ok: false, code: 'trash-unavailable', message: `the trash manifest could not be written: ${errorMessage(error)}` }
+      }
+      log.warn(`skill-dashboard: could not write the trash manifest and could not move the bundle back; it stays at ${bundlePath}: ${errorMessage(error)}`)
+      return {
+        ok: false,
+        code: 'trash-unavailable',
+        message: `the trash manifest could not be written and the skill could not be moved back; its copy stays at ${bundlePath}`,
+      }
+    }
+    let unlinked = 0
+    for (const mirror of mirrors) {
+      try {
+        await unlink(mirror.path)
+        unlinked += 1
+      } catch (error) {
+        log.warn(`skill-dashboard: could not remove the mirror ${mirror.path}: ${errorMessage(error)}`)
+      }
+    }
+    await dropSkillLockEntry(lockEntry)
+    await dropInstalledRecord(name, directory)
+    return { ok: true, id, path: entryPath, mirrors: unlinked }
+  }
+
+  /**
+   * The deletions the panel may offer to undo, newest first.
+   *
+   * A damaged manifest is skipped rather than failing the whole state build: one
+   * unreadable entry must never blank the dashboard.
+   *
+   * @returns {Promise<{ id: string, name: string, target: string, deletedAt: number,
+   *   kind: 'directory'|'file', mirrors: number }[]>} bounded list.
+   */
+  const describeTrash = async () => {
+    const root = trashRoot()
+    let entries = []
+    try {
+      entries = await readdir(root, { withFileTypes: true, encoding: 'utf8' })
+    } catch {
+      return []
+    }
+    const candidates = entries
+      .filter((entry) => entry.isDirectory() && TRASH_ID.test(entry.name))
+      .map((entry) => entry.name)
+    // Directory mtime is the deletion time to the second. Sorting by it before
+    // the scan budget is applied keeps the newest deletions visible even when
+    // the trash holds far more entries than one state build reads.
+    const stamped = await Promise.all(
+      candidates.map(async (id) => {
+        try {
+          return { id, at: (await stat(join(root, id))).mtimeMs }
+        } catch {
+          return { id, at: 0 }
+        }
+      }),
+    )
+    const ids = stamped
+      .sort((left, right) => right.at - left.at)
+      .slice(0, TRASH_SCAN_LIMIT)
+      .map((entry) => entry.id)
+    const reads = await Promise.all(
+      ids.map(async (id) => {
+        try {
+          const manifest = JSON.parse(await readFile(join(root, id, TRASH_MANIFEST), 'utf8'))
+          if (!isRecord(manifest) || manifest.version !== TRASH_MANIFEST_VERSION) return null
+          return {
+            id,
+            name: typeof manifest.name === 'string' ? manifest.name : '',
+            target: typeof manifest.target === 'string' ? manifest.target : '',
+            deletedAt: Number.isFinite(manifest.deletedAt) ? manifest.deletedAt : 0,
+            kind: manifest.kind === 'file' ? 'file' : 'directory',
+            mirrors: Array.isArray(manifest.mirrors) ? manifest.mirrors.length : 0,
+          }
+        } catch {
+          return null
+        }
+      }),
+    )
+    return reads
+      .filter((entry) => entry !== null)
+      .sort((left, right) => right.deletedAt - left.deletedAt)
+      .slice(0, TRASH_LIST_LIMIT)
+  }
+
   /**
    * The writable root that owns one target, comparing resolved spellings.
    *
@@ -3756,16 +4249,16 @@ export function apply(ctx) {
 
   // ---------------------------------------------------------------- actions
 
-  /** `set-invocation`: rewrite the two frontmatter keys of one skill. */
+  /** `set-invocation`: rewrite the one frontmatter key the dashboard owns. */
   const setInvocation = async (body) => {
-    if (body.modelInvocable !== undefined && typeof body.modelInvocable !== 'boolean') {
+    if (Object.hasOwn(body, 'userInvocable')) {
+      return {
+        status: 400,
+        body: failure('bad-request', 'userInvocable is read-only: only an author declares it, and the dashboard never rewrites that line'),
+      }
+    }
+    if (typeof body.modelInvocable !== 'boolean') {
       return { status: 400, body: failure('bad-request', 'modelInvocable must be a boolean') }
-    }
-    if (body.userInvocable !== undefined && typeof body.userInvocable !== 'boolean') {
-      return { status: 400, body: failure('bad-request', 'userInvocable must be a boolean') }
-    }
-    if (body.modelInvocable === undefined && body.userInvocable === undefined) {
-      return { status: 400, body: failure('bad-request', 'modelInvocable or userInvocable is required') }
     }
     const target = await assertManageableTarget(body.path)
     if (target.ok !== true) return { status: target.status, body: failure(target.code, target.message) }
@@ -3777,10 +4270,7 @@ export function apply(ctx) {
     } catch (error) {
       return { status: 404, body: failure('not-found', `the skill file cannot be read: ${errorMessage(error)}`) }
     }
-    const edit = applyInvocationEdit(original, {
-      modelInvocable: body.modelInvocable,
-      userInvocable: body.userInvocable,
-    })
+    const edit = applyInvocationEdit(original, { modelInvocable: body.modelInvocable })
     if (edit.ok !== true) return { status: 422, body: failure(edit.code, edit.message) }
 
     let finalText = edit.text
@@ -3869,7 +4359,7 @@ export function apply(ctx) {
     return { status: 200, body: { ok: true, skill, ...(diagnosis === undefined ? {} : { diagnosis }) } }
   }
 
-  /** `remove`: delete a whole skill directory or one flat Markdown file. */
+  /** `remove`: move a whole skill directory or one flat Markdown file to the trash. */
   const removeSkill = async (body) => {
     const target = await assertManageableTarget(body.path)
     if (target.ok !== true) return { status: target.status, body: failure(target.code, target.message) }
@@ -3881,26 +4371,129 @@ export function apply(ctx) {
     if (typeof body.name === 'string' && body.name.length > 0 && parsed.ok === true && parsed.name !== body.name) {
       return { status: 409, body: failure('name-mismatch', `this file declares the skill "${parsed.name}"`) }
     }
-    try {
-      await rm(target.target, { recursive: true, force: false })
-    } catch (error) {
-      return { status: 500, body: failure('delete-failed', `the skill could not be deleted: ${errorMessage(error)}`) }
+    const name = parsed.ok === true ? parsed.name : typeof body.name === 'string' ? body.name : ''
+    const directory = target.kind === 'directory' ? target.target : null
+    const trashed = await trashSkill({ target: target.target, kind: target.kind, name, directory, root: target.root })
+    if (trashed.ok !== true) return { status: 500, body: failure(trashed.code, trashed.message) }
+    invalidateState()
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        removed: [target.target],
+        trash: { id: trashed.id, name, path: trashed.path, mirrors: trashed.mirrors },
+      },
     }
-    const name = parsed.ok === true ? parsed.name : typeof body.name === 'string' ? body.name : undefined
-    if (name !== undefined) {
+  }
+
+  /**
+   * `restore`: put one deleted bundle back where it came from and rebuild its
+   * mirrors. The manifest is the authority for every path it mentions, so the
+   * caller never supplies a destination of its own.
+   */
+  const restoreSkill = async (body) => {
+    const id = typeof body.id === 'string' ? body.id : ''
+    if (!TRASH_ID.test(id) || id.includes('..')) {
+      return { status: 400, body: failure('bad-request', 'id must name one trash entry') }
+    }
+    const entryPath = join(trashRoot(), id)
+    let manifest
+    try {
+      manifest = JSON.parse(await readFile(join(entryPath, TRASH_MANIFEST), 'utf8'))
+    } catch {
+      return { status: 404, body: failure('not-found', 'that trash entry is gone') }
+    }
+    if (
+      !isRecord(manifest)
+      || manifest.version !== TRASH_MANIFEST_VERSION
+      || typeof manifest.target !== 'string'
+      || !isAbsolute(manifest.target)
+    ) {
+      return { status: 422, body: failure('unreadable-manifest', 'that trash entry cannot be restored') }
+    }
+    const kind = manifest.kind === 'file' ? 'file' : 'directory'
+    const parent = dirname(manifest.target)
+    const parentKey = normalizePathKey(parent)
+    // The catalog no longer reports this skill, so the live root list may have
+    // forgotten a custom or non-canonical root. The manifest recorded the root
+    // that remove validated; accept it again, but never a protected path and
+    // never a parent other than the recorded one.
+    const recordedRoot = typeof manifest.root === 'string' && isAbsolute(manifest.root) ? manifest.root : parent
+    const known = writableSkillRoots().some((root) => normalizePathKey(root) === parentKey)
+    if (!known && normalizePathKey(recordedRoot) !== parentKey) {
+      return { status: 403, body: failure('read-only', 'the original skill root is no longer writable') }
+    }
+    if (isProtectedInstallPath(parent, await resolvedInstallRoots())) {
+      return { status: 403, body: failure('read-only', 'the original path is part of the DSH installation') }
+    }
+    if (await pathExists(manifest.target)) {
+      return { status: 409, body: failure('conflict', `something already exists at ${manifest.target}`) }
+    }
+    const bundlePath = join(entryPath, kind === 'directory' ? TRASH_BUNDLE_DIRECTORY : TRASH_BUNDLE_FILE)
+    if (!(await pathExists(bundlePath))) {
+      return { status: 422, body: failure('unreadable-manifest', 'the trashed bundle is missing') }
+    }
+    try {
+      await mkdir(parent, { recursive: true })
+    } catch (error) {
+      return { status: 500, body: failure('restore-failed', `the original skill root cannot be created: ${errorMessage(error)}`) }
+    }
+    const published = await publishBundle(bundlePath, manifest.target, kind)
+    if (published.ok !== true) {
+      const status = published.code === 'conflict' ? 409 : published.code === 'restore-failed' ? 500 : 500
+      return { status, body: failure(published.code, published.message) }
+    }
+    const mirrorRootsNow = mirrorRoots()
+    const restored = []
+    const failed = []
+    for (const mirror of Array.isArray(manifest.mirrors) ? manifest.mirrors : []) {
+      const path = typeof mirror?.path === 'string' ? mirror.path : ''
+      if (path.length === 0 || !isAbsolute(path)) continue
+      const mirrorParent = dirname(path)
+      const mirrorParentKey = normalizePathKey(mirrorParent)
+      if (isProtectedInstallPath(mirrorParent, await resolvedInstallRoots())) {
+        failed.push(path)
+        continue
+      }
+      const parentKnown = mirrorRootsNow.some((root) => normalizePathKey(root) === mirrorParentKey)
+      // A project root from another workspace is no longer in the current
+      // registry, but it still exists on disk and the recorded path is the one
+      // remove validated — recreate the link only where its parent survives.
+      if (!parentKnown && !(await pathExists(mirrorParent))) {
+        failed.push(path)
+        continue
+      }
       try {
-        const installed = await installedStore.load()
-        if (isRecord(installed.skills) && Object.hasOwn(installed.skills, name)) {
-          delete installed.skills[name]
-          installedStore.schedule()
-          await installedStore.flush()
-        }
+        await symlink(manifest.target, path, linkTypeOf(mirror.kind === 'dir' ? 'dir' : 'file'))
+        restored.push(path)
       } catch (error) {
-        log.warn(`skill-dashboard: provenance cleanup failed: ${errorMessage(error)}`)
+        log.warn(`skill-dashboard: could not rebuild the mirror ${path}: ${errorMessage(error)}`)
+        failed.push(path)
       }
     }
+    const metadata = {
+      lock: manifest.lock === null || manifest.lock === undefined
+        ? 'absent'
+        : await putSkillLockEntry(manifest.lock) ? 'restored' : 'failed',
+      installed: isRecord(manifest.installed)
+        ? await putInstalledRecord(manifest.name, manifest.installed) ? 'restored' : 'failed'
+        : 'absent',
+    }
+    if (metadata.lock === 'failed' || metadata.installed === 'failed') {
+      log.warn(`skill-dashboard: restored "${manifest.name}" but could not rewrite every install record (${JSON.stringify(metadata)})`)
+    }
+    await rm(entryPath, { recursive: true, force: true }).catch(() => {})
     invalidateState()
-    return { status: 200, body: { ok: true, removed: [target.target] } }
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        name: typeof manifest.name === 'string' ? manifest.name : '',
+        restored: [manifest.target],
+        mirrors: { restored: restored.length, failed: failed.length },
+        metadata,
+      },
+    }
   }
 
   /**
@@ -3979,7 +4572,7 @@ export function apply(ctx) {
       let outcome
       try {
         outcome = body.mode === 'disable'
-          ? await setInvocation({ path: target.path, modelInvocable: false, userInvocable: false })
+          ? await setInvocation({ path: target.path, modelInvocable: false })
           : await removeSkill({ name: target.name, path: target.path })
       } catch (error) {
         outcome = { status: 500, body: failure('internal-error', errorMessage(error)) }
@@ -4722,6 +5315,9 @@ export function apply(ctx) {
           break
         case 'remove':
           outcome = await removeSkill(body.value)
+          break
+        case 'restore':
+          outcome = await restoreSkill(body.value)
           break
         case 'keep':
           outcome = await keepSkill(body.value)

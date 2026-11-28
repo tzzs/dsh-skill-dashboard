@@ -15,7 +15,7 @@ A DeepSeek Harness (DSH) plugin that puts every agent skill in one place. It app
 - Combines per-preset catalogs so a skill visible to multiple presets appears once, with an installed count badge on the tab.
 - Detects coding agents that read skill directories (including Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, and OpenCode) from their skill roots, recognizing both directory skills and flat `.md` skills in non-universal runtime roots.
 - Shows source, call count, and a `Read-only` badge for skills inside the DSH installation.
-- Provides two switches per row (**Auto-invoke** and **`/name` manual**) that edit the skill's YAML frontmatter, a `Disabled` state when both are off, and row actions for update, delete, and path.
+- Provides one **Auto-invoke** switch per row that edits the skill's YAML frontmatter, a read-only **Model-only** badge for an author's `user-invocable: false`, and row actions for update, delete, and path. Delete moves the bundle and its agent-root aliases to a recoverable **Trash**; restore rebuilds the directory, aliases, and install records.
 - Update pulls from the recorded origin (Tencent SkillHub, skills.sh, a GitHub reference, or a well-known registry's skill archive) and swaps the skill directory atomically. A skill another tool installed can be pointed at its source once (**Link source**), then updates from it; a GitHub install records the exact commit that was written, and a skill another CLI installed is followed through its `.skill-lock.json` entry, including its renamed source folder and its archive URL.
 - Supports search, agent and invocation-status filters, and usage, name, or recency sorting.
 
@@ -36,7 +36,7 @@ A DeepSeek Harness (DSH) plugin that puts every agent skill in one place. It app
 
 - Assigns one verdict per skill from recorded calls (`In use`, `Idle recently`, `Unused`, `Never used`, `Kept`, or `Observing`) and displays the observation window on the page.
 - Partitions the catalog into five counted buckets (`Clean up`, `Disabled`, `In use`, `Kept`, `Observing`), with a cleanup count badge on the tab and evidence on each row.
-- Lets you disable (reversible), delete (confirmed), or keep (pauses reminders) a single row or a batch selection. Batches degrade per row, read-only skills offer keep only, and invocation toggles or disable cleanup recompute diagnosis state atomically.
+- Lets you turn off model auto-invoke (reversible), delete (confirmed, recoverable from Trash), or keep (pauses reminders) a single row or a batch selection. Batches degrade per row, read-only skills offer keep only, and invocation toggles or disable cleanup recompute diagnosis state atomically.
 
 **Preview.** Open any installed skill row or Discover result row to inspect its files.
 
