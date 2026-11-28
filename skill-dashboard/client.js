@@ -3885,7 +3885,9 @@ window.__ModuleLoader__.load({
           });
         })),
         rail,
-        el(TrashSection, { entries: trash, t, pending, onRestore }),
+        // An older Host publishes no trash block at all; an empty section would
+        // read as "nothing was ever deleted", which is not the same thing.
+        Array.isArray(trash) && el(TrashSection, { entries: trash, t, pending, onRestore }),
         el('details', { className: 'skd-chartDetails skd-diagnosisPolicy' },
           el('summary', null, t('diagnosis.policy')),
           el('ul', { className: 'skd-diagnosisPolicyList' },
