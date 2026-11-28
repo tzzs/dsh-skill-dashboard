@@ -571,7 +571,9 @@ Buckets partition the catalog, in this order:
 Eligibility travels on the wire so the Client never derives it:
 
 - `can.keep` — `verdict !== 'active'`
-- `can.disable` — `writable && !closed && (verdict === 'stale' || verdict === 'unused')`
+- `can.disable` — `writable && modelInvocable && (verdict === 'stale' || verdict === 'unused')`. The
+  switch is model-only, so a row whose model path is already off has nothing left to disable even
+  when `/name` still works.
 - `can.remove` — `writable && (verdict === 'stale' || verdict === 'unused')`
 
 A read-only cleanup candidate therefore shows `只读`, offers only `保留`, and is never sent to
@@ -672,7 +674,10 @@ Structure, top to bottom:
    then `停用` / `删除` / `保留` / `清除选择`. Delete opens the same inline confirmation, naming
    the count and the first names. Nothing is sent for a row whose `can` flag is false.
 7. A `判断依据` details block restating the three thresholds and that 保留 stops the reminder.
-8. Empty states: nothing to clean (with the watch-window sentence), no selection, old Host,
+8. `回收站` section from `state.trash`, newest first: name, `{time} 删除 · {mirrors} 个镜像`, and one
+   `恢复 {name}` button. Restore sends only the id; a partial result (`mirrors.failed` or a
+   `metadata.*` of `failed`) reads `已恢复 {name}，但有部分镜像或安装记录未能还原`.
+9. Empty states: nothing to clean (with the watch-window sentence), no selection, old Host,
    offline. Never a blank panel.
 
 Bulk sends one `cleanup` request per group (disable, remove) and one `keep` request per name,
