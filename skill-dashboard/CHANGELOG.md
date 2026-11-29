@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.8.0](https://github.com/tzzs/dsh-skill-dashboard/compare/v1.7.2...v1.8.0) (2026-11-29)
+
+
+### Features
+
+* **skill-dashboard:** make updates manual and restyle Discover ([#32](https://github.com/tzzs/dsh-skill-dashboard/issues/32)) ([c6dd0f2](https://github.com/tzzs/dsh-skill-dashboard/commit/c6dd0f25382a083db9811664fbbaf091757469d7))
+* **skill-dashboard:** one invocation switch and a recoverable delete ([#31](https://github.com/tzzs/dsh-skill-dashboard/issues/31)) ([b52bee2](https://github.com/tzzs/dsh-skill-dashboard/commit/b52bee2d779b3769328a002c3e49b9f67495b191))
+* **skill-dashboard:** render Discover results as a ranked list ([#29](https://github.com/tzzs/dsh-skill-dashboard/issues/29)) ([2ddfb8a](https://github.com/tzzs/dsh-skill-dashboard/commit/2ddfb8a563bf5d4367f3cafa37f5692204410586))
+
 ## [1.7.2](https://github.com/tzzs/dsh-skill-dashboard/compare/v1.7.1...v1.7.2) (2026-11-25)
 
 
