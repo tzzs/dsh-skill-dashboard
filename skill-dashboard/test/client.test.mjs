@@ -969,7 +969,6 @@ test('an applied walk cannot resurrect its rows once the receipt closes', async 
           }),
         };
       }
-      // A successful update clears that skill's Host record, so the next read lists nothing.
       available = available.filter((entry) => entry.name !== body.name);
       return { ok: true, json: async () => ({ ok: true, name: body.name, changed: true }) };
     }

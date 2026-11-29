@@ -1338,10 +1338,6 @@ window.__ModuleLoader__.load({
     }
 
     const COMPACT_FORMATTERS = new Map();
-    /**
-     * One short figure for a leaderboard column (`4.6M`, `457万`); the exact count stays in
-     * the cell's title. The formatter is cached per language so 20 rows share one instance.
-     */
     function formatCompactNumber(value) {
       const count = countOf(value);
       if (count === 0) return '—';
@@ -1462,15 +1458,6 @@ window.__ModuleLoader__.load({
         return t('status.failed', { action: t(entry.failKey), message: describeFailure(entry.code, entry.message, t) });
       }
       return typeof entry.key === 'string' ? t(entry.key, entry.params) : '';
-    }
-
-    /** A discover hint code from the Host (`suggestions`) as localized copy, else the raw code. */
-    function discoverNoteOf(code, t) {
-      const value = textOf(code);
-      if (value === '') return '';
-      const key = 'discover.note.' + value;
-      const localized = t(key);
-      return localized === key ? value : localized;
     }
 
     // ---------------------------------------------------------------- store
@@ -1742,12 +1729,6 @@ window.__ModuleLoader__.load({
         return listed.map((entry) => objectOf(entry)).find((entry) => entry !== null && textOf(entry.name) === name) ?? null;
       };
 
-      /**
-       * Walk the Host's tracked skills in bounded chunks, always fresh: the gesture means
-       * "tell me the truth now", so there is no cache window and no pass of its own.
-       * One check at a time; a second gesture joins the first instead of racing it.
-       * A failed chunk retries the same cursor once, then leaves the partial walk visible.
-       */
       const checkUpdates = () => {
         if (inFlightCheck !== null) return inFlightCheck;
         if (objectOf(store.getSnapshot().updateApply)?.status === 'running') return Promise.resolve(false);
@@ -1785,8 +1766,6 @@ window.__ModuleLoader__.load({
               body: JSON.stringify({ action: 'check-updates', cursor, limit: UPDATE_CHECK_CHUNK, refresh: true }),
             }, UPDATE_CHECK_REQUEST_TIMEOUT_MS);
             if (result.ok !== true) {
-              // The one retry asks for the same cursor: the chunks already answered are on disk,
-              // so restarting the walk would read them again for no new verdict.
               if (retried === false) {
                 retried = true;
                 await new Promise((resolve) => setTimeout(resolve, 600));
@@ -1799,8 +1778,6 @@ window.__ModuleLoader__.load({
             const value = objectOf(result.value) ?? {};
             const reported = countOf(value.total);
             const next = countOf(value.nextCursor);
-            // A tracked count that collapses between chunks is a transient Host read, not the
-            // end of the walk: retry that cursor before giving up on it.
             if ((reported === 0 && cursor > 0) || (total > cursor && next <= cursor)) {
               stalls += 1;
               if (stalls > 2) { failure = 'unavailable'; break; }
@@ -1824,10 +1801,6 @@ window.__ModuleLoader__.load({
             publish('running');
           }
           publish(failure === null ? 'done' : 'failed');
-          // The panel re-reads even after a failure: the Host wrote every answered chunk, so
-          // the partial verdicts and the interrupted band both show. Once a read lands, the
-          // Host block is the truth, and the walk's local copy is dropped so a row an apply
-          // has since cleared can never come back as a stale candidate.
           const synced = await refresh();
           if (synced === true) patch({ updateCheck: { ...store.getSnapshot().updateCheck, found: [] } });
           return failure === null;
@@ -1838,11 +1811,6 @@ window.__ModuleLoader__.load({
         return run;
       };
 
-      /**
-       * Apply the chosen names one Host call at a time. The record is the receipt:
-       * one result per name, and a refusal never stops the names after it. Starting
-       * apply clears only the walk's candidate copy, not its status or failure.
-       */
       const applyUpdates = async (names) => {
         const snapshot = store.getSnapshot();
         if (canApplyUpdates(snapshot.updateCheck, snapshot.updateApply) === false) return false;
@@ -1864,7 +1832,6 @@ window.__ModuleLoader__.load({
             results.push({ name, ok: false, code: 'offline', message: null });
             continue;
           }
-          // The Host resolves the source from its provenance store, so only a known path travels.
           const path = textOf(skillByName(store.getSnapshot().data, name)?.path);
           const result = await requestJson(ROUTE_ACTION, {
             method: 'POST',
@@ -1880,7 +1847,6 @@ window.__ModuleLoader__.load({
               code: result.offline === true ? 'offline' : result.code ?? null,
               message: result.message ?? null,
             });
-            // A dropped connection would fail the rest the same way; record them and stop.
             if (result.offline === true) offline = true;
           }
           patch({
@@ -1903,7 +1869,6 @@ window.__ModuleLoader__.load({
         return failed === 0;
       };
 
-      /** A finished receipt has nothing left to say once its overlay closes. */
       const resetUpdateReceipt = () => {
         if (objectOf(store.getSnapshot().updateApply)?.status === 'done') patch({ updateApply: null });
       };
@@ -2237,11 +2202,6 @@ window.__ModuleLoader__.load({
       });
     }
 
-    /**
-     * The skills a check can walk: a recorded origin and a resolved directory, by name.
-     * The Host filters and sorts its own walk the same way (code points, not locale), so
-     * this list's length is the progress total and its slices line up with the Host cursor.
-     */
     function trackedUpdateSkills(skills) {
       const listed = Array.isArray(skills) ? skills : [];
       return listed
@@ -2252,10 +2212,6 @@ window.__ModuleLoader__.load({
         .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
     }
 
-    /**
-     * The surface's one phase, derived from the two run records instead of stored:
-     * a running walk outranks an apply, a finished apply outranks the list it produced.
-     */
     function updateViewOf({ check, apply, availableCount, checkedAt }) {
       const run = objectOf(check);
       const applied = objectOf(apply);
@@ -2267,10 +2223,6 @@ window.__ModuleLoader__.load({
       return 'idle';
     }
 
-    /**
-     * What review lists: the walk's verdicts until a state read clears them, then the
-     * Host's available block. A failed read leaves found non-empty, so new rows stay visible.
-     */
     function updateCandidatesOf(data, check) {
       const block = objectOf(objectOf(data)?.updates);
       const listed = block !== null && Array.isArray(block.available) ? block.available : [];
@@ -2287,7 +2239,6 @@ window.__ModuleLoader__.load({
       return rows;
     }
 
-    /** The names one gesture may apply: every live name for `null`, otherwise the pick in Host order. */
     function updateTargetsOf(pick, names) {
       const listed = nameListOf(names);
       if (pick === null || pick === undefined) return listed;
@@ -2295,10 +2246,6 @@ window.__ModuleLoader__.load({
       return listed.filter((name) => picked.has(name));
     }
 
-    /**
-     * One checkbox, or every checkbox when `name` is null. All-on is stored as `null` so the
-     * pick follows the live list; all-off is an empty array, which is a real choice.
-     */
     function toggleUpdateTarget(pick, names, name) {
       const listed = nameListOf(names);
       const current = updateTargetsOf(pick, listed);
@@ -2311,7 +2258,6 @@ window.__ModuleLoader__.load({
       return listed.filter((entry) => next.has(entry));
     }
 
-    /** Check and apply are single-flight against each other: one write run at a time. */
     function canApplyUpdates(check, apply) {
       return objectOf(check)?.status !== 'running' && objectOf(apply)?.status !== 'running';
     }
@@ -3246,10 +3192,7 @@ window.__ModuleLoader__.load({
       }));
     }
 
-    /**
-     * One leaderboard row: rank, identity, description, a compact install count, and one
-     * quiet action. The name button is the row's preview target, and the action sits above
-     * that overlay so installing never opens the preview. `memoKey` is read by memo's
+    /** `memoKey` is read by memo's
      * comparison only: the translator's identity survives a language switch, and the key
      * changes then.
      */
@@ -3265,7 +3208,6 @@ window.__ModuleLoader__.load({
       // A source that cannot install (a domain-like skills.sh entry) says so before the click.
       const blocked = item?.installable === false;
       const reason = textOf(item?.installableReason) !== '' ? textOf(item.installableReason) : t('discover.notInstallable');
-      // A reference or slug is repeated only when it adds something to the heading.
       const showRef = ref !== '' && ref !== heading;
       const showSlug = slug !== '' && slug !== heading && slug !== ref;
       const countTitle = installs > 0 ? t('discover.installsExact', { count: formatNumber(installs) }) : undefined;
@@ -3304,15 +3246,10 @@ window.__ModuleLoader__.load({
     }
     const DiscoverRow = memo(DiscoverRowBase);
 
-    /**
-     * Discover: one quiet leaderboard per source. The tab loads its own popular list on
-     * first entry, so there is no idle card between the user and the results.
-     */
     function DiscoverTab(props) {
       const { t, discover, sources, queryDraft, onDraft, onSearch, onRetry, onSelectSource, onInstall, onPreview, pending } = props;
       const items = Array.isArray(discover.items) ? discover.items : [];
       const error = objectOf(discover.error);
-      const note = discoverNoteOf(discover.note, t);
       const other = sources.find((source) => source.id !== discover.source && source.disabled === false);
       const sourceLabel = sources.find((source) => source.id === discover.source)?.label ?? textOf(discover.source);
       const submittedQuery = textOf(discover.query);
@@ -3457,8 +3394,6 @@ window.__ModuleLoader__.load({
             disabled: githubDraft.trim() === '' || pending !== null,
           }, t('discover.githubSubmit'))),
         submitted && el('p', { className: 'skd-noteLine' }, t('discover.queryScope', { source: sourceLabel, query: submittedQuery })),
-        // The head already counts the popular listing, so the Host's hint stays for searches only.
-        ready && submitted && note !== '' && el('p', { className: 'skd-noteLine', role: 'note' }, note),
         el('div', { className: 'skd-rankTable' },
           showHead && el('div', { className: 'skd-rankHead', 'aria-hidden': true },
             el('span', null, t('discover.columnRank')),
@@ -4013,11 +3948,6 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /**
-     * One overlay owns the whole update run: start it, watch it, choose what to apply,
-     * and read the receipt. Closing never touches a record, so a running walk or apply
-     * keeps going and the header trigger keeps reporting it.
-     */
     function UpdateDialog(props) {
       const {
         t, view, check, apply, available, targets, pick, checkedAt, tracked,
@@ -4133,7 +4063,6 @@ window.__ModuleLoader__.load({
           onClick: () => { void onApply(failedResults.map((entry) => textOf(entry.name))); },
         }, t('updates.retryFailed', { count: failedResults.length })) : null;
       } else if (view === 'latest') {
-        // A failed walk shows the interrupted band instead of claiming every skill is current.
         body = failed ? [] : [el('p', { className: 'skd-updateReceipt' }, t('updates.resultAll'))];
       } else {
         body = tracked.length === 0
@@ -4326,7 +4255,6 @@ window.__ModuleLoader__.load({
           : updateCheck?.status === 'failed' ? t('updates.pillInterrupted')
             : updateNameList.length > 0 ? t('updates.pill', { count: updateNameList.length })
               : updatesCheckedAt > 0 ? t('updates.pillLatest') : t('updates.pillNone');
-      // Closing is never a cancel: it only drops a receipt that has already been read.
       const closeUpdates = () => {
         setUpdatesOpen(false);
         if (typeof resetUpdateReceipt === 'function') resetUpdateReceipt();
@@ -4334,7 +4262,6 @@ window.__ModuleLoader__.load({
       };
       const toggleUpdate = (name) => { setUpdatePick((current) => toggleUpdateTarget(current, updateNameList, name)); };
       const toggleAllUpdates = () => { setUpdatePick((current) => toggleUpdateTarget(current, updateNameList, null)); };
-      // A finished walk selects every live name; nothing is opened for the user.
       const updateCompletedAt = countOf(updateCheck?.completedAt);
       useEffect(() => {
         if (updateCompletedAt === 0 || updateCheck?.status !== 'done') return;
@@ -4368,7 +4295,6 @@ window.__ModuleLoader__.load({
         selectSource(ready.id);
       }, [discover.source, sources, selectSource]);
 
-      // The hot list loads itself the first time Discover is shown; no idle card gates it.
       useEffect(() => {
         if (tab !== 'discover') return;
         if (textOf(discover.source) === '') return;
