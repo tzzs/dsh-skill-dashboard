@@ -824,7 +824,7 @@ window.__ModuleLoader__.load({
 .skd-updateTriggerDot[data-tone=accent]{background:var(--skd-accent-fill)}
 .skd-updateTriggerDot[data-tone=error]{background:var(--skd-error)}
 .skd-updateTriggerDot[data-busy]{animation:skd-skeleton-pulse 1.4s var(--skd-ease) infinite}
-.skd-updateDialog{position:relative;z-index:1;display:flex;flex-direction:column;inline-size:min(760px,92vw);block-size:auto;height:auto;max-block-size:88dvh;min-block-size:0;padding:0;border:1px solid var(--skd-control-line);border-radius:var(--skd-radius-lg);background:var(--skd-overlay);box-shadow:0 24px 72px color-mix(in srgb,var(--skd-fg) 24%,transparent);overflow:hidden}
+.skd-updateDialog{position:relative;z-index:1;display:flex;flex-direction:column;inline-size:min(760px,92vw);block-size:auto;height:auto;max-block-size:88dvh;min-block-size:0;padding:0;border:1px solid var(--skd-control-line);border-radius:var(--skd-radius-lg);background:var(--skd-surface);box-shadow:0 24px 72px color-mix(in srgb,var(--skd-fg) 24%,transparent);overflow:hidden}
 .skd-updateDialog:focus{outline:none}
 .skd-updateDialogHead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex:none;padding:18px 20px 12px;border-bottom:1px solid var(--skd-line)}
 .skd-updateDialogIdentity{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -834,6 +834,7 @@ window.__ModuleLoader__.load({
 .skd-updateDialogStatus{flex:none;color:var(--skd-muted);font-size:.75rem;line-height:1.5;white-space:nowrap}
 .skd-updateDialogBody{display:flex;flex-direction:column;gap:12px;min-height:0;padding:16px 20px;overflow:auto;overscroll-behavior:contain}
 .skd-updateDialogFoot{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;flex:none;padding:12px 20px;border-top:1px solid var(--skd-line)}
+.skd-updateDialog .skd-button[data-variant=text]{color:var(--skd-fg)}
 .skd-updateProgress{appearance:none;inline-size:100%;block-size:2px;border:0;border-radius:999px;background:var(--skd-line);color:var(--skd-accent);overflow:hidden}
 .skd-updateProgress::-webkit-progress-bar{background:var(--skd-line);border-radius:999px}
 .skd-updateProgress::-webkit-progress-value{background:var(--skd-accent-fill);border-radius:999px;transition:inline-size .2s var(--skd-ease)}
