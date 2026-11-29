@@ -57,14 +57,10 @@ window.__ModuleLoader__.load({
     function nextRowLimit(limit, total) {
       return Math.min(limit + ROW_BATCH, total);
     }
-    /** One check result stays authoritative this long; the panel auto-checks once per window. */
-    const UPDATES_TTL_MS = 6 * 60 * 60 * 1000;
     /** One check request covers this many tracked skills, so each route call stays inside the 10 s bound. */
     const UPDATE_CHECK_CHUNK = 4;
     /** A runaway name list must not lock the panel; one gesture applies the whole available set. */
     const UPDATE_APPLY_LIMIT = 500;
-    /** The window-level home of the opt-in auto-update choice; one key, one shape. */
-    const AUTO_UPDATE_KEY = 'dsh-skill-dashboard:auto-update';
 
     // ---------------------------------------------------------------- locale
     const zh = {
@@ -140,30 +136,38 @@ window.__ModuleLoader__.load({
       'updates.never': '尚未检查',
       'updates.pill': '可更新 {count}',
       'updates.pillChecking': '检查中 {done}/{total}',
-      'updates.pillLatest': '已是最新',
       'updates.pillCheckingStart': '检查中…',
+      'updates.pillApplying': '更新中 {done}/{total}',
+      'updates.pillLatest': '已是最新',
       'updates.pillInterrupted': '检查中断',
       'updates.pillNone': '检查更新',
+      'updates.eyebrow': 'SKILL UPDATES',
       'updates.panelTitle': '技能更新',
-      'updates.panelAvailable': '{count} 个技能可更新',
-      'updates.onlyAvailable': '只看可更新',
-      'updates.autoBack': '返回',
       'updates.interrupted': '检查中断，已完成 {done}/{total}，可再次检查',
       'updates.available': '可更新 {count} 个技能',
+      'updates.idleBody': '检查本机技能的上游版本。检查会读取网络，可能需要一些时间。',
+      'updates.noTrackedTitle': '没有可检查的技能',
+      'updates.noTrackedBody': '只有记录了来源的技能才能检查更新。',
+      'updates.checkingBatch': '正在检查 {names}',
+      'updates.checkingFound': '已发现 {count} 个可更新',
+      'updates.checkingHint': '关闭不会停止检查。',
+      'updates.applyingCurrent': '正在更新 {name}',
+      'updates.applyingHint': '关闭不会中断更新。',
+      'updates.selectAll': '全选',
+      'updates.selectNone': '清空',
+      'updates.selectedCount': '已选 {selected}/{total}',
+      'updates.filesChanged': '{count} 个文件',
       'updates.applyAll': '全部更新 ({count})',
-      'updates.applyCommon': '仅更新常用 ({count})',
+      'updates.applySelected': '更新选中 ({count})',
       'updates.applying': '正在更新 {done}/{total}',
-      'updates.dismiss': '稍后',
       'updates.applied': '已更新 {ok} 个技能，{failed} 个失败',
-      'updates.appliedAuto': '已自动更新 {ok} 个技能，{failed} 个失败',
-      'updates.autoToggle': '自动更新',
-      'updates.autoChoose': '选择 {count}',
-      'updates.autoPicker': '自动更新技能',
-      'updates.autoHint': '只自动更新勾选的技能，每次检查结束后执行一次。',
-      'updates.autoAll': '全选',
-      'updates.autoNone': '清空',
-      'updates.autoDone': '完成',
-      'updates.autoEmpty': '当前没有可勾选的更新。',
+      'updates.resultAll': '所有技能都是最新。',
+      'updates.checkAgain': '再次检查',
+      'updates.retryFailed': '重试失败项 ({count})',
+      'updates.rowWaiting': '等待',
+      'updates.rowApplying': '正在更新…',
+      'updates.rowUpdated': '已更新',
+      'updates.rowFailed': '更新失败 · {reason}',
       'skill.runtimesOne': '仅 {agent}',
       'skill.runtimesSome': '{count}/{total} 个 Agent',
       'skill.callsLabel': '调用',
@@ -198,21 +202,16 @@ window.__ModuleLoader__.load({
       'skill.origin': '来源 {ref}',
       'skill.originVersion': '来源 {ref} · v{version}',
       'source.tencent': '腾讯 SkillHub',
-      'discover.title': '发现技能',
-      'discover.body': '从社区技能源搜索并一键安装到本地目录。',
       'discover.source': '技能来源',
+      'discover.eyebrow': '技能排行榜',
       'discover.placeholder': '输入技能名或仓库，按回车搜索',
       'discover.githubLabel': '从 GitHub 安装',
       'discover.githubPlaceholder': 'owner/repo、owner/repo@分支，或粘贴 GitHub 链接',
       'discover.githubSubmit': '安装',
       'discover.searchLabel': '搜索技能',
-      'discover.popular': '浏览热门技能',
-      'discover.popularScope': '{source} · 热门技能',
       'discover.popularResults': '{count} 个热门技能',
       'discover.results': '{count} 个搜索结果',
       'discover.queryScope': '{source} · 关键词：{query}',
-      'discover.idle.title': '从技能来源开始浏览',
-      'discover.idle.body': '在 skills.sh 或腾讯 SkillHub 中搜索技能，一键安装到本地技能目录。',
       'discover.loading': '正在搜索技能…',
       'discover.empty.title': '没有匹配的技能',
       'discover.empty.body': '换个关键词，或切换到另一个技能来源。',
@@ -223,13 +222,13 @@ window.__ModuleLoader__.load({
       'discover.install': '安装',
       'discover.installAria': '安装：{name}',
       'discover.installBlockedAria': '无法安装 {name}：{reason}',
-      'discover.notInstallable': '暂不支持直接安装',
+      'discover.notInstallable': '不可安装',
       'discover.installing': '正在安装…',
       'discover.installed': '已安装',
       'discover.version': 'v{version}',
       'discover.updated': '更新于 {date}',
-      'discover.installsUnit': '次安装',
-      'discover.columnRank': '排名',
+      'discover.installsExact': '{count} 次安装',
+      'discover.columnRank': '#',
       'discover.columnSkill': '技能',
       'discover.columnInstalls': '安装量',
       'discover.note.suggestions': '当前展示热门技能',
@@ -474,30 +473,38 @@ window.__ModuleLoader__.load({
       'updates.never': 'Not checked yet',
       'updates.pill': '{count} to update',
       'updates.pillChecking': 'Checking {done}/{total}',
-      'updates.pillLatest': 'Up to date',
       'updates.pillCheckingStart': 'Checking…',
+      'updates.pillApplying': 'Updating {done}/{total}',
+      'updates.pillLatest': 'Up to date',
       'updates.pillInterrupted': 'Check interrupted',
       'updates.pillNone': 'Check for updates',
+      'updates.eyebrow': 'SKILL UPDATES',
       'updates.panelTitle': 'Skill updates',
-      'updates.panelAvailable': '{count} skills can be updated',
-      'updates.onlyAvailable': 'Show updates only',
-      'updates.autoBack': 'Back',
       'updates.interrupted': 'Check stopped after {done}/{total}; check again',
       'updates.available': '{count} updates available',
+      'updates.idleBody': 'Check the upstream version of each tracked skill. This reads the network and can take a while.',
+      'updates.noTrackedTitle': 'No skills to check',
+      'updates.noTrackedBody': 'Only skills with a recorded source can be checked.',
+      'updates.checkingBatch': 'Checking {names}',
+      'updates.checkingFound': '{count} updates found so far',
+      'updates.checkingHint': 'Closing this does not stop the check.',
+      'updates.applyingCurrent': 'Updating {name}',
+      'updates.applyingHint': 'Closing this does not stop the updates.',
+      'updates.selectAll': 'Select all',
+      'updates.selectNone': 'Clear',
+      'updates.selectedCount': '{selected}/{total} selected',
+      'updates.filesChanged': '{count} files',
       'updates.applyAll': 'Update all ({count})',
-      'updates.applyCommon': 'Common only ({count})',
+      'updates.applySelected': 'Update selected ({count})',
       'updates.applying': 'Updating {done}/{total}',
-      'updates.dismiss': 'Later',
       'updates.applied': 'Updated {ok} skills, {failed} failed',
-      'updates.appliedAuto': 'Auto-updated {ok} skills, {failed} failed',
-      'updates.autoToggle': 'Auto-update',
-      'updates.autoChoose': 'Choose {count}',
-      'updates.autoPicker': 'Auto-update skills',
-      'updates.autoHint': 'Only checked skills update automatically, once after each check.',
-      'updates.autoAll': 'Select all',
-      'updates.autoNone': 'Clear',
-      'updates.autoDone': 'Done',
-      'updates.autoEmpty': 'No updates to choose from right now.',
+      'updates.resultAll': 'Every skill is up to date.',
+      'updates.checkAgain': 'Check again',
+      'updates.retryFailed': 'Retry {count} failed',
+      'updates.rowWaiting': 'Waiting',
+      'updates.rowApplying': 'Updating…',
+      'updates.rowUpdated': 'Updated',
+      'updates.rowFailed': 'Update failed · {reason}',
       'skill.runtimesOne': '{agent} only',
       'skill.runtimesSome': '{count}/{total} agents',
       'skill.callsLabel': 'Calls',
@@ -532,21 +539,16 @@ window.__ModuleLoader__.load({
       'skill.origin': 'From {ref}',
       'skill.originVersion': 'From {ref} · v{version}',
       'source.tencent': 'Tencent SkillHub',
-      'discover.title': 'Discover skills',
-      'discover.body': 'Search community catalogs and install directly into your local skills directory.',
       'discover.source': 'Skill source',
+      'discover.eyebrow': 'SKILLS LEADERBOARD',
       'discover.placeholder': 'Skill name or repo, then Enter',
       'discover.githubLabel': 'Install from GitHub',
       'discover.githubPlaceholder': 'owner/repo, owner/repo@branch, or a GitHub link',
       'discover.githubSubmit': 'Install',
       'discover.searchLabel': 'Search skills',
-      'discover.popular': 'Browse popular skills',
-      'discover.popularScope': '{source} · Popular skills',
       'discover.popularResults': '{count} popular skills',
       'discover.results': '{count} search results',
       'discover.queryScope': '{source} · “{query}”',
-      'discover.idle.title': 'Browse a skill source',
-      'discover.idle.body': 'Search skills.sh or Tencent SkillHub and install directly into your local skills directory.',
       'discover.loading': 'Searching skills…',
       'discover.empty.title': 'No matching skills',
       'discover.empty.body': 'Try another keyword, or switch to the other source.',
@@ -557,13 +559,13 @@ window.__ModuleLoader__.load({
       'discover.install': 'Install',
       'discover.installAria': 'Install: {name}',
       'discover.installBlockedAria': 'Cannot install {name}: {reason}',
-      'discover.notInstallable': 'Not directly installable',
+      'discover.notInstallable': 'Not installable',
       'discover.installing': 'Installing…',
       'discover.installed': 'Installed',
       'discover.version': 'v{version}',
       'discover.updated': 'Updated {date}',
-      'discover.installsUnit': 'installs',
-      'discover.columnRank': 'Rank',
+      'discover.installsExact': '{count} installs',
+      'discover.columnRank': '#',
       'discover.columnSkill': 'Skill',
       'discover.columnInstalls': 'Installs',
       'discover.note.suggestions': 'Showing popular skills',
@@ -814,32 +816,43 @@ window.__ModuleLoader__.load({
 .skd-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border:1px solid color-mix(in srgb,var(--skd-error) 28%,transparent);border-radius:var(--skd-radius);background:var(--skd-error-bg);color:var(--skd-error);font-size:.8125rem;line-height:1.5}
 .skd-banner .skd-button{min-height:28px;padding:3px 10px;font-size:.75rem}
 
-.skd-updateWrap{position:relative;flex:none}
-.skd-updatePill{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 11px;border:1px solid var(--skd-line);border-radius:999px;background:var(--skd-surface);color:var(--skd-muted);font:inherit;font-size:.75rem;line-height:1.4;white-space:nowrap;cursor:pointer;transition:border-color .15s var(--skd-ease),background-color .15s var(--skd-ease),color .15s var(--skd-ease)}
-.skd-updatePill[data-tone=accent]{border-color:color-mix(in srgb,var(--skd-accent) 34%,transparent);background:var(--skd-accent-bg);color:var(--skd-accent-fill);font-weight:600}
-.skd-updatePill[data-tone=error]{border-color:color-mix(in srgb,var(--skd-error) 30%,transparent);background:var(--skd-error-bg);color:var(--skd-error)}
-.skd-updateDot{flex:none;inline-size:7px;block-size:7px;border-radius:50%;background:var(--skd-success)}
-.skd-updateDot[data-tone=accent]{background:var(--skd-accent-fill)}
-.skd-updateDot[data-tone=error]{background:var(--skd-error)}
-.skd-updateDot[data-busy]{animation:skd-pulse 1.2s ease-in-out infinite}
-.skd-updatePanel:focus{outline:none}
-.skd-updatePanel{position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:min(360px,calc(100vw - 32px));padding:14px;border:1px solid var(--skd-control-line);border-radius:var(--skd-radius);background:var(--skd-overlay);box-shadow:0 14px 40px rgb(0 0 0 / .18);color:var(--skd-fg);font-size:.8125rem;line-height:1.5;text-align:start}
-.skd-updatePanelBody{display:flex;flex-direction:column;gap:10px}
-.skd-updatePanelHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.skd-updatePanelTitle{font-weight:600;color:var(--skd-fg)}
-.skd-updatePanelStatus{color:var(--skd-muted);font-size:.75rem;white-space:nowrap}
-.skd-updateSummary{margin:0;color:var(--skd-fg)}
-.skd-updateSummaryQuiet{color:var(--skd-muted)}
-.skd-updateActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.skd-updateAuto{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.skd-updateAuto .skd-switchControl{width:auto}
-.skd-updateHint{margin:0;color:var(--skd-muted);font-size:.75rem;line-height:1.5}
-.skd-updateFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--skd-line)}
-.skd-updateError{margin:0;color:var(--skd-error);font-size:.75rem}
-.skd-updatePickerActions{display:flex;align-items:center;gap:4px}
-.skd-updatePickerList{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none;max-block-size:212px;overflow:auto}
-.skd-updatePickerItem{display:flex;align-items:center;gap:8px;min-block-size:28px;font-size:.8125rem;line-height:1.5;cursor:pointer}
-.skd-updateCheckInput{flex:none;margin:0;inline-size:1rem;block-size:1rem;accent-color:var(--skd-accent);cursor:inherit}
+.skd-updateTrigger{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:30px;padding:0 2px;border:0;border-radius:var(--skd-radius-sm);background:none;color:var(--skd-muted);font:inherit;font-size:.75rem;line-height:1.4;white-space:nowrap;cursor:pointer;transition:color .15s var(--skd-ease)}
+.skd-updateTrigger[data-tone=accent]{color:var(--skd-accent)}
+.skd-updateTrigger[data-tone=error]{color:var(--skd-error)}
+.skd-updateTrigger:disabled{opacity:.6;cursor:default}
+.skd-updateTriggerDot{flex:none;inline-size:6px;block-size:6px;border-radius:50%;background:var(--skd-subtle)}
+.skd-updateTriggerDot[data-tone=accent]{background:var(--skd-accent-fill)}
+.skd-updateTriggerDot[data-tone=error]{background:var(--skd-error)}
+.skd-updateTriggerDot[data-busy]{animation:skd-skeleton-pulse 1.4s var(--skd-ease) infinite}
+.skd-updateDialog{position:relative;z-index:1;display:flex;flex-direction:column;inline-size:min(760px,92vw);block-size:auto;height:auto;max-block-size:88dvh;min-block-size:0;padding:0;border:1px solid var(--skd-control-line);border-radius:var(--skd-radius-lg);background:var(--skd-surface);box-shadow:0 24px 72px color-mix(in srgb,var(--skd-fg) 24%,transparent);overflow:hidden}
+.skd-updateDialog:focus{outline:none}
+.skd-updateDialogHead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex:none;padding:18px 20px 12px;border-bottom:1px solid var(--skd-line)}
+.skd-updateDialogIdentity{display:flex;flex-direction:column;gap:3px;min-width:0}
+.skd-updateDialogTools{display:flex;align-items:center;gap:14px;flex:none}
+.skd-updateDialogEyebrow{color:var(--skd-muted);font-family:var(--skd-mono);font-size:.6875rem;letter-spacing:.08em;line-height:1.4}
+.skd-updateDialogTitle{margin:0;font-size:1.0625rem;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+.skd-updateDialogStatus{flex:none;color:var(--skd-muted);font-size:.75rem;line-height:1.5;white-space:nowrap}
+.skd-updateDialogBody{display:flex;flex-direction:column;gap:12px;min-height:0;padding:16px 20px;overflow:auto;overscroll-behavior:contain}
+.skd-updateDialogFoot{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;flex:none;padding:12px 20px;border-top:1px solid var(--skd-line)}
+.skd-updateDialog .skd-button[data-variant=text]{color:var(--skd-fg)}
+.skd-updateProgress{appearance:none;inline-size:100%;block-size:2px;border:0;border-radius:999px;background:var(--skd-line);color:var(--skd-accent);overflow:hidden}
+.skd-updateProgress::-webkit-progress-bar{background:var(--skd-line);border-radius:999px}
+.skd-updateProgress::-webkit-progress-value{background:var(--skd-accent-fill);border-radius:999px;transition:inline-size .2s var(--skd-ease)}
+.skd-updateProgress::-moz-progress-bar{background:var(--skd-accent-fill);border-radius:999px}
+.skd-updateStatus{margin:0;color:var(--skd-fg);font-size:.8125rem;line-height:1.5}
+.skd-updateBatch{margin:0;color:var(--skd-muted);font-size:.75rem;line-height:1.5;overflow-wrap:anywhere}
+.skd-updateList{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border-block-start:1px solid var(--skd-line)}
+.skd-updateRow{display:grid;grid-template-columns:1.25rem minmax(0,1fr) auto;align-items:center;gap:10px;min-block-size:34px;padding:6px 0;border-block-end:1px solid var(--skd-line)}
+.skd-updateList>li:last-child .skd-updateRow{border-block-end:0}
+.skd-updateRowCheck{flex:none;margin:0;inline-size:1rem;block-size:1rem;accent-color:var(--skd-accent);cursor:pointer}
+.skd-updateRowName{min-width:0;font-size:.8125rem;line-height:1.5;overflow-wrap:anywhere}
+.skd-updateRowMeta{color:var(--skd-muted);font-size:.6875rem;line-height:1.5}
+.skd-updateRowStatus{flex:none;color:var(--skd-muted);font-size:.6875rem;line-height:1.5;white-space:nowrap}
+.skd-updateRowStatus[data-tone=ok]{color:var(--skd-success)}
+.skd-updateRowStatus[data-tone=error]{color:var(--skd-error)}
+.skd-updateRowStatus[data-tone=busy]{color:var(--skd-accent)}
+.skd-updateReceipt{margin:0;color:var(--skd-fg);font-size:.8125rem;line-height:1.5}
+.skd-updateError{margin:0;padding:8px 10px;border-radius:var(--skd-radius-sm);background:var(--skd-error-bg);color:var(--skd-error);font-size:.75rem;line-height:1.5}
 
 .skd-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px;border:1px solid var(--skd-line);border-radius:var(--skd-radius);background:var(--skd-surface);overflow:hidden}
 .skd-overviewItem{display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-inline-end:1px solid var(--skd-line)}
@@ -982,31 +995,50 @@ window.__ModuleLoader__.load({
 .skd-previewSkelTree{display:flex;flex-direction:column;gap:10px;padding:8px 14px 16px}
 .skd-previewSkelDoc{display:flex;flex-direction:column;gap:12px;max-width:72ch;margin:0 auto;padding:24px 28px;width:100%}
 
-.skd-searchRow{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:14px;background:var(--skd-surface);border:1px solid var(--skd-line);border-radius:var(--skd-radius)}
-.skd-sourceField{display:flex;flex-direction:column;flex:none}
-.skd-searchRow>.skd-button{min-height:36px}
-.skd-rankHead{display:grid;grid-template-columns:2.25rem minmax(0,1fr) 9.5rem 6.5rem;gap:0 16px;padding:0 16px 6px;color:var(--skd-muted);font-size:.6875rem;font-weight:500}
+.skd-discoverHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.skd-eyebrow{margin:0;color:var(--skd-muted);font-family:var(--skd-mono);font-size:.75rem;font-weight:500;letter-spacing:.08em;line-height:1.4;text-transform:uppercase}
+.skd-rankCount{color:var(--skd-muted);font-size:.6875rem;line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap}
+.skd-searchBlock{display:flex;flex-direction:column;gap:4px;min-width:0}
+.skd-searchLabel{display:block;color:var(--skd-muted);font-family:var(--skd-mono);font-size:.6875rem;letter-spacing:.06em;line-height:1.4}
+.skd-searchLine{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--skd-control-line);transition:border-color .15s var(--skd-ease)}
+.skd-searchLine:focus-within{border-bottom-color:var(--skd-accent)}
+.skd-searchLine>svg{flex:none;color:var(--skd-subtle)}
+.skd-searchInput{flex:1;min-width:0;min-height:42px;padding:6px 0;border:0;border-radius:0;background:none;color:var(--skd-fg);font:inherit;font-size:.9375rem;line-height:1.5}
+.skd-searchInput:focus{outline:none}
+.skd-searchInput::placeholder{color:var(--skd-subtle)}
+.skd-searchSubmit{flex:none;color:var(--skd-muted);font-size:.75rem}
+.skd-discoverBar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 16px}
+.skd-discover .skd-segmented{padding:0;border:0;border-radius:0;background:none;gap:18px;overflow:visible}
+.skd-discover .skd-segment{position:relative;min-height:32px;padding:0 0 8px;border:0;border-radius:0;background:none;color:var(--skd-muted);font-size:.8125rem;font-weight:500}
+.skd-discover .skd-segment::after{content:"";position:absolute;inset:auto 0 0;height:2px;border-radius:2px 2px 0 0;background:var(--skd-accent);opacity:0}
+.skd-discover .skd-segment[data-active]{border:0;background:none;color:var(--skd-fg);font-weight:600;box-shadow:none}
+.skd-discover .skd-segment[data-active]::after{opacity:1}
+.skd-discover .skd-segmentDot{display:none}
+.skd-githubToggle{flex:none;color:var(--skd-muted);font-size:.75rem}
+.skd-githubForm{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.skd-githubForm .skd-input{flex:1;min-inline-size:12rem}
+.skd-rankTable{display:flex;flex-direction:column;min-width:0}
+.skd-rankHead{display:grid;grid-template-columns:2rem minmax(0,1fr) 6.5rem 5rem;gap:0 20px;padding:0 8px 6px;color:var(--skd-muted);font-family:var(--skd-mono);font-size:.6875rem;letter-spacing:.06em;line-height:1.4}
 .skd-rankHead span:nth-child(1),.skd-rankHead span:nth-child(3){text-align:end}
-.skd-rankList{margin:0;padding:0;list-style:none;border:1px solid var(--skd-line);border-radius:var(--skd-radius);overflow:hidden;background:var(--skd-bg)}
-.skd-rankItem{position:relative;display:grid;grid-template-columns:2.25rem minmax(0,1fr) 9.5rem 6.5rem;gap:0 16px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--skd-line);transition:background-color .15s var(--skd-ease)}
-.skd-rankList>li:last-child{border-bottom:0}
-.skd-rankNo{justify-self:end;align-self:start;padding-block-start:2px;color:var(--skd-muted);font-size:.75rem;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.skd-rankList{margin:0;padding:0;list-style:none}
+.skd-rankItem{position:relative;display:grid;grid-template-columns:2rem minmax(0,1fr) 6.5rem 5rem;gap:0 20px;align-items:center;padding:13px 8px;border-block-end:1px solid var(--skd-line);transition:background-color .15s var(--skd-ease)}
+.skd-rankList>li:last-child .skd-rankItem{border-block-end:0}
+.skd-rankNo{color:var(--skd-muted);font-size:.8125rem;line-height:1.5;font-variant-numeric:tabular-nums}
 .skd-rankItem[data-top] .skd-rankNo{color:var(--skd-fg);font-weight:600}
 .skd-rankMain{display:flex;flex-direction:column;gap:3px;min-width:0}
-.skd-rankTitle{display:flex;align-items:baseline;gap:8px;min-width:0}
-.skd-rankName{margin:0;font-size:.875rem;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
+.skd-rankTitle{display:flex;align-items:baseline;gap:10px;min-width:0}
+.skd-rankName{flex:none;margin:0;min-width:0;font-size:.9375rem;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
 .skd-rankTitle .skd-nameButton::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.skd-rankRepo{min-width:0;color:var(--skd-muted);font-family:var(--skd-mono);font-size:.6875rem;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .skd-rankVersion{flex:none;color:var(--skd-muted);font-size:.6875rem;line-height:1.45}
 .skd-rankDesc{margin:0;max-width:90ch;color:var(--skd-muted);font-size:.8125rem;line-height:1.55;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:1;line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
-.skd-rankMeta{display:flex;align-items:baseline;gap:10px;min-width:0}
-.skd-rankMeta .skd-micro{white-space:nowrap}
-.skd-rankInstalls{display:flex;align-items:baseline;justify-content:flex-end;gap:4px;text-align:end;white-space:nowrap}
-.skd-rankInstalls b{font-size:.8125rem;line-height:1.45;font-weight:500;font-variant-numeric:tabular-nums}
-.skd-rankInstalls[data-empty] b,.skd-rankInstalls[data-empty]{color:var(--skd-muted);font-weight:400}
-.skd-rankUnit{color:var(--skd-muted);font-size:.6875rem}
-.skd-rankAction{position:relative;z-index:1;justify-self:end}
-.skd-rankItem .skd-nameButton{overflow-wrap:anywhere}
-.skd-slug{min-width:0;max-width:100%;color:var(--skd-muted);font-size:.6875rem;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.skd-rankInstalls{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:0;text-align:end}
+.skd-rankInstalls b{font-size:.8125rem;line-height:1.45;font-weight:500;font-variant-numeric:tabular-nums;color:var(--skd-fg)}
+.skd-rankUpdated{color:var(--skd-muted);font-size:.6875rem;line-height:1.4;white-space:nowrap}
+.skd-rankAction{position:relative;z-index:1;display:flex;align-items:center;justify-content:flex-end;min-width:0}
+.skd-rankActionButton{min-height:auto;padding:2px 4px;border:0;background:none;color:var(--skd-accent);font-size:.8125rem;font-weight:500}
+.skd-rankDone,.skd-rankBlocked{color:var(--skd-muted);font-size:.75rem;line-height:1.45;white-space:nowrap}
+.skd-rankBlocked{color:var(--skd-muted)}
 
 .skd-periodControls{display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;gap:12px}
 .skd-periodField{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-inline-size:0;font-size:.75rem;color:var(--skd-muted)}
@@ -1146,7 +1178,7 @@ window.__ModuleLoader__.load({
 .skd-previewFooter>span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .skd-page :focus-visible,.skd-previewDialog :focus-visible{outline:2px solid var(--skd-accent);outline-offset:2px}
-.skd-page .skd-updatePanel:focus-visible{outline:none}
+.skd-searchInput:focus-visible{outline:2px solid var(--skd-accent);outline-offset:2px}
 .skd-page .skd-input:focus-visible,.skd-page .skd-select:focus-visible{outline-offset:1px}
 .skd-page .skd-menuItem:focus-visible,.skd-periodSkill:focus-visible,.skd-periodSort:focus-visible{outline-offset:-2px;border-radius:4px}
 
@@ -1193,12 +1225,16 @@ window.__ModuleLoader__.load({
   .skd-switchGroup{flex:1;max-width:220px;gap:6px}
   .skd-switchControl{min-block-size:40px}
   .skd-rankHead{display:none}
-  .skd-rankItem{grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;padding:12px}
-  .skd-rankNo{justify-self:start}
-  .skd-rankInstalls{grid-column:2;justify-self:start}
-  .skd-rankAction{grid-column:3;grid-row:1 / span 3;align-self:center}
-  .skd-searchRow{display:grid;grid-template-columns:minmax(0,1fr) auto}
-  .skd-searchRow>.skd-sourceField{grid-column:1 / -1}
+  .skd-rankItem{grid-template-columns:1.75rem minmax(0,1fr) auto;grid-template-rows:auto auto;gap:2px 12px;padding:12px 4px}
+  .skd-rankNo{grid-column:1;grid-row:1}
+  .skd-rankMain{grid-column:2;grid-row:1 / span 2}
+  .skd-rankTitle{flex-wrap:wrap;row-gap:2px}
+  .skd-rankInstalls{grid-column:3;grid-row:1}
+  .skd-rankAction{grid-column:3;grid-row:2;align-self:center;min-block-size:40px}
+  .skd-discover .skd-segment,.skd-discover .skd-githubToggle,.skd-discover .skd-rankActionButton{min-block-size:40px;min-inline-size:40px}
+  .skd-discover .skd-rankActionButton{min-inline-size:44px}
+  .skd-rankDesc{-webkit-line-clamp:2;line-clamp:2}
+  .skd-githubForm{flex-direction:column;align-items:stretch}
   .skd-stats{grid-template-columns:minmax(0,1fr)}
   .skd-periodControls>.skd-periodField{flex:1 1 8rem}
   .skd-periodControls>.skd-periodField:first-child,.skd-periodRange{flex-basis:100%;text-align:start;margin:0}
@@ -1210,10 +1246,13 @@ window.__ModuleLoader__.load({
 }
 @media (pointer:coarse){
   .skd-switchControl{min-block-size:44px}
-  .skd-updatePickerItem{min-block-size:40px}
+  .skd-searchSubmit{min-block-size:40px}
+  .skd-discover .skd-segment,.skd-discover .skd-githubToggle,.skd-discover .skd-rankActionButton{min-block-size:40px;min-inline-size:40px}
+  .skd-discover .skd-rankActionButton{min-inline-size:44px}
 }
 @media (max-width:700px){
-  .skd-updatePanel{position:fixed;left:12px;right:12px;bottom:12px;top:auto;width:auto;max-block-size:70dvh;overflow:auto}
+  .skd-updateDialog{inline-size:calc(100vw - 16px);max-block-size:calc(100dvh - 16px);border-radius:var(--skd-radius)}
+  .skd-updateRow{min-block-size:44px}
   .skd-previewOverlay{padding:0}
   .skd-previewDialog{inline-size:calc(100vw - 16px);block-size:calc(100dvh - 16px);max-inline-size:calc(100vw - 16px);max-block-size:calc(100dvh - 16px);min-inline-size:0;resize:none;border-radius:var(--skd-radius)}
   .skd-windowTools .skd-sizeStep{display:none}
@@ -1233,10 +1272,13 @@ window.__ModuleLoader__.load({
   .skd-page *,.skd-previewDialog *{transition:none!important}
 }
 @media (forced-colors:active){
-  .skd-previewDialog,.skd-diagnosisRail,.skd-menu,.skd-updatePanel{border-color:CanvasText;box-shadow:none}
+  .skd-previewDialog,.skd-diagnosisRail,.skd-menu,.skd-updateDialog{border-color:CanvasText;box-shadow:none}
   .skd-button[data-variant=primary]{background:ButtonFace;color:ButtonText;border-color:ButtonText}
   .skd-tab[aria-selected=true]{border-bottom:2px solid Highlight}
   .skd-segment[data-active]{border-color:Highlight;background:Highlight;color:HighlightText}
+  .skd-discover .skd-segment[data-active]{border-color:transparent;background:none;color:Highlight}
+  .skd-discover .skd-segment[data-active]::after{background:Highlight}
+  .skd-rankItem[data-top] .skd-rankNo{color:CanvasText}
   .skd-segment[data-active] .skd-segmentDot{background:HighlightText;border-color:HighlightText}
   .skd-fileButton[aria-pressed=true]{outline:1px solid Highlight}
 }
@@ -1282,61 +1324,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** The page's localStorage, or null where the browser refuses it (private mode throws on access). */
-    function storageOf() {
-      try {
-        return typeof window === 'undefined' ? null : window.localStorage ?? null;
-      } catch {
-        return null;
-      }
-    }
-
-    /** The stored skill names, in the order the user picked them, without blanks or repeats. */
-    function autoUpdateNames(value) {
-      const names = [];
-      for (const entry of Array.isArray(value) ? value : []) {
-        const name = textOf(entry).trim();
-        if (name !== '' && names.includes(name) === false) names.push(name);
-      }
-      return names;
-    }
-
-    /** Auto-update settings cross the storage boundary, so they are parsed and narrowed here. */
-    function readAutoUpdateSettings(storage) {
-      let raw = null;
-      try {
-        raw = objectOf(storage) === null ? null : storage.getItem(AUTO_UPDATE_KEY);
-      } catch {
-        raw = null;
-      }
-      let parsed = null;
-      try {
-        parsed = typeof raw === 'string' ? JSON.parse(raw) : null;
-      } catch {
-        parsed = null;
-      }
-      const block = objectOf(parsed);
-      return {
-        enabled: block !== null && block.enabled === true,
-        names: block === null ? [] : autoUpdateNames(block.names),
-      };
-    }
-
-    /** Persist the narrowed settings and return them, so the caller renders what was saved. */
-    function writeAutoUpdateSettings(storage, settings) {
-      const block = objectOf(settings);
-      const next = {
-        enabled: block !== null && block.enabled === true,
-        names: block === null ? [] : autoUpdateNames(block.names),
-      };
-      try {
-        if (objectOf(storage) !== null) storage.setItem(AUTO_UPDATE_KEY, JSON.stringify(next));
-      } catch {
-        // A blocked store still leaves the session's choice in memory.
-      }
-      return next;
-    }
-
     /** Skill names from an array or a Set, dropping blanks; the given order is kept. */
     function nameListOf(value) {
       const listed = Array.isArray(value) ? value
@@ -1348,6 +1335,25 @@ window.__ModuleLoader__.load({
       const lang = typeof document === 'object' ? document.documentElement?.lang : undefined;
       try { return new Intl.NumberFormat(lang || undefined).format(countOf(value)); }
       catch { return String(countOf(value)); }
+    }
+
+    const COMPACT_FORMATTERS = new Map();
+    function formatCompactNumber(value) {
+      const count = countOf(value);
+      if (count === 0) return '—';
+      const lang = typeof document === 'object' && document.documentElement !== null
+        ? textOf(document.documentElement.lang) : '';
+      let formatter = COMPACT_FORMATTERS.get(lang);
+      if (formatter === undefined) {
+        try {
+          formatter = new Intl.NumberFormat(lang === '' ? undefined : lang, { notation: 'compact', maximumFractionDigits: 1 });
+        } catch {
+          formatter = null;
+        }
+        COMPACT_FORMATTERS.set(lang, formatter);
+      }
+      if (formatter === null) return formatNumber(count);
+      try { return formatter.format(count); } catch { return formatNumber(count); }
     }
 
     const FORMATTERS = new Map();
@@ -1454,15 +1460,6 @@ window.__ModuleLoader__.load({
       return typeof entry.key === 'string' ? t(entry.key, entry.params) : '';
     }
 
-    /** A discover hint code from the Host (`suggestions`) as localized copy, else the raw code. */
-    function discoverNoteOf(code, t) {
-      const value = textOf(code);
-      if (value === '') return '';
-      const key = 'discover.note.' + value;
-      const localized = t(key);
-      return localized === key ? value : localized;
-    }
-
     // ---------------------------------------------------------------- store
     /** Shallow compare, so an unchanged snapshot never re-renders the panel. */
     function shallowEqual(left, right) {
@@ -1548,11 +1545,8 @@ window.__ModuleLoader__.load({
         pending: null,
         note: null,
         rowNotes: {},
-        updatesChecking: false,
-        updatesProgress: { done: 0, total: 0 },
-        updatesError: null,
-        updatesCheckSeq: 0,
-        updatingAll: null,
+        updateCheck: null,
+        updateApply: null,
         discover: { source: null, query: '', status: 'idle', items: [], error: null, note: null, at: 0 },
       });
       const patch = (fields) => store.set((current) => ({ ...current, ...fields }));
@@ -1735,72 +1729,81 @@ window.__ModuleLoader__.load({
         return listed.map((entry) => objectOf(entry)).find((entry) => entry !== null && textOf(entry.name) === name) ?? null;
       };
 
-      /**
-       * Walk the Host's tracked skills in bounded chunks. One check at a time: a
-       * second gesture while running joins the first instead of racing it.
-       */
-      const checkUpdates = ({ refresh: force = false } = {}) => {
+      const checkUpdates = () => {
         if (inFlightCheck !== null) return inFlightCheck;
-        patch({ updatesChecking: true, updatesProgress: { done: 0, total: 0 }, updatesError: null });
+        if (objectOf(store.getSnapshot().updateApply)?.status === 'running') return Promise.resolve(false);
+        const tracked = trackedUpdateSkills(store.getSnapshot().data?.skills);
+        const found = [];
+        const seen = new Set();
+        let failure = null;
+        patch({
+          updateApply: null,
+          updateCheck: {
+            status: 'running', done: 0, total: tracked.length, cursor: 0, found: [], failure: null, completedAt: 0,
+          },
+        });
         const run = (async () => {
-          let total = 0;
-          let failure = null;
-          // A chunk the Host cannot answer must not end the walk silently: every
-          // verdict it already wrote is on disk, and a fresh record costs no
-          // upstream read, so one restart resumes at the first unchecked skill.
-          for (let pass = 0; pass < 2; pass += 1) {
-            let cursor = 0;
-            let stalls = 0;
-            failure = null;
-            for (;;) {
-              const result = await requestJson(ROUTE_ACTION, {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                  action: 'check-updates',
-                  cursor,
-                  limit: UPDATE_CHECK_CHUNK,
-                  ...(force ? { refresh: true } : {}),
-                }),
-              }, UPDATE_CHECK_REQUEST_TIMEOUT_MS);
-              if (result.ok !== true) {
-                failure = textOf(result.code) !== '' ? result.code : 'unavailable';
-                break;
-              }
-              const value = objectOf(result.value) ?? {};
-              const reported = countOf(value.total);
-              const next = countOf(value.nextCursor);
-              // A tracked count that collapses between chunks is a transient Host
-              // read, not the end of the walk: retry that cursor before giving up.
-              if ((reported === 0 && cursor > 0) || (total > cursor && next <= cursor)) {
-                stalls += 1;
-                if (stalls > 2) {
-                  failure = 'unavailable';
-                  break;
-                }
-                await new Promise((resolve) => setTimeout(resolve, 1000));
+          let cursor = 0;
+          let done = 0;
+          let total = tracked.length;
+          let retried = false;
+          let stalls = 0;
+          const publish = (status) => patch({
+            updateCheck: {
+              status,
+              done,
+              total,
+              cursor,
+              found: found.map((entry) => ({ ...entry })),
+              failure,
+              completedAt: status === 'running' ? 0 : Date.now(),
+            },
+          });
+          for (;;) {
+            const result = await requestJson(ROUTE_ACTION, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'check-updates', cursor, limit: UPDATE_CHECK_CHUNK, refresh: true }),
+            }, UPDATE_CHECK_REQUEST_TIMEOUT_MS);
+            if (result.ok !== true) {
+              if (retried === false) {
+                retried = true;
+                await new Promise((resolve) => setTimeout(resolve, 600));
                 continue;
               }
-              stalls = 0;
-              total = reported;
-              const done = value.done === true || next >= total || next <= cursor;
-              cursor = next;
-              patch({ updatesProgress: { done: Math.min(cursor, total), total } });
-              if (done) break;
+              failure = textOf(result.code) !== '' ? result.code : 'unavailable';
+              break;
             }
-            if (failure === null) break;
-            // The one retry gets a fresh envelope and starts over; the chunks the
-            // first pass answered are reused from disk, so only the rest is read.
-            if (pass === 0) await new Promise((resolve) => setTimeout(resolve, 600));
+            retried = false;
+            const value = objectOf(result.value) ?? {};
+            const reported = countOf(value.total);
+            const next = countOf(value.nextCursor);
+            if ((reported === 0 && cursor > 0) || (total > cursor && next <= cursor)) {
+              stalls += 1;
+              if (stalls > 2) { failure = 'unavailable'; break; }
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+              continue;
+            }
+            stalls = 0;
+            total = reported;
+            for (const entry of Array.isArray(value.checked) ? value.checked : []) {
+              const row = objectOf(entry);
+              const name = textOf(row?.name);
+              if (row === null || row.available !== true || name === '' || seen.has(name)) continue;
+              if (typeof row.error === 'string') continue;
+              seen.add(name);
+              found.push({ name, changedPaths: stringsOf(row.changedPaths) });
+            }
+            const previous = cursor;
+            cursor = next;
+            done = Math.min(cursor, total);
+            if (value.done === true || next >= total || next <= previous) break;
+            publish('running');
           }
-          const complete = failure === null;
-          patch({ updatesChecking: false, ...(complete ? {} : { updatesError: failure }) });
-          // The Host persisted every chunk it answered, so the panel re-reads the
-          // state even after a failure: partial progress and the note both show.
-          await refresh();
-          // Only a completed check arms the auto-update path, and only against the state it produced.
-          if (complete) patch({ updatesCheckSeq: countOf(store.getSnapshot().updatesCheckSeq) + 1 });
-          return complete;
+          publish(failure === null ? 'done' : 'failed');
+          const synced = await refresh();
+          if (synced === true) patch({ updateCheck: { ...store.getSnapshot().updateCheck, found: [] } });
+          return failure === null;
         })().finally(() => {
           if (inFlightCheck === run) inFlightCheck = null;
         });
@@ -1808,35 +1811,66 @@ window.__ModuleLoader__.load({
         return run;
       };
 
-      /** Apply the given updates by name, sequentially; `auto` only changes the receipt. */
-      const applyUpdates = async (names, { auto = false } = {}) => {
-        const targets = (Array.isArray(names) ? names : [])
-          .map((name) => textOf(name))
-          .filter((name) => name !== '')
-          .slice(0, UPDATE_APPLY_LIMIT);
-        if (targets.length === 0 || store.getSnapshot().updatingAll !== null) return false;
-        patch({ updatingAll: { done: 0, total: targets.length }, note: null });
-        let succeeded = 0;
-        let failed = 0;
-        for (let index = 0; index < targets.length; index += 1) {
-          const skill = skillByName(store.getSnapshot().data, targets[index]);
-          if (skill !== null && (await updateSkill(skill))) succeeded += 1;
-          else failed += 1;
-          patch({ updatingAll: { done: index + 1, total: targets.length } });
+      const applyUpdates = async (names) => {
+        const snapshot = store.getSnapshot();
+        if (canApplyUpdates(snapshot.updateCheck, snapshot.updateApply) === false) return false;
+        const targets = [...new Set(nameListOf(names))].slice(0, UPDATE_APPLY_LIMIT);
+        if (targets.length === 0) return false;
+        revision += 1;
+        const results = [];
+        patch({
+          pending: { kind: 'update', target: targets.join(',') },
+          note: null,
+          ...(objectOf(snapshot.updateCheck) === null ? {} : {
+            updateCheck: { ...snapshot.updateCheck, found: [] },
+          }),
+          updateApply: { status: 'running', done: 0, total: targets.length, results: [] },
+        });
+        let offline = false;
+        for (const name of targets) {
+          if (offline === true) {
+            results.push({ name, ok: false, code: 'offline', message: null });
+            continue;
+          }
+          const path = textOf(skillByName(store.getSnapshot().data, name)?.path);
+          const result = await requestJson(ROUTE_ACTION, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'update', name, ...(path === '' ? {} : { path }) }),
+          });
+          if (result.ok === true) {
+            results.push({ name, ok: true, code: null, message: null });
+          } else {
+            results.push({
+              name,
+              ok: false,
+              code: result.offline === true ? 'offline' : result.code ?? null,
+              message: result.message ?? null,
+            });
+            if (result.offline === true) offline = true;
+          }
+          patch({
+            updateApply: {
+              status: 'running', done: results.length, total: targets.length, results: results.map((entry) => ({ ...entry })),
+            },
+          });
         }
-        patch({ updatingAll: { done: targets.length, total: targets.length } });
-        // The count reaches the total on screen before the receipt replaces it: the trailing
-        // state read yields the frame the last row's patch would otherwise be batched away with.
+        const failed = results.filter((entry) => entry.ok !== true).length;
+        const succeeded = results.length - failed;
+        if (succeeded > 0) PREVIEW_MEMORY.clear();
+        patch({ pending: null });
         await refresh();
         patch({
-          updatingAll: null,
-          note: {
-            tone: failed === 0 ? 'ok' : 'idle',
-            key: auto === true ? 'updates.appliedAuto' : 'updates.applied',
-            params: { ok: succeeded, failed },
+          updateApply: {
+            status: 'done', done: targets.length, total: targets.length, results: results.map((entry) => ({ ...entry })),
           },
         });
+        patch({ note: { tone: failed === 0 ? 'ok' : 'idle', key: 'updates.applied', params: { ok: succeeded, failed } } });
         return failed === 0;
+      };
+
+      const resetUpdateReceipt = () => {
+        if (objectOf(store.getSnapshot().updateApply)?.status === 'done') patch({ updateApply: null });
       };
 
       /** A discover card carries its name and source; the GitHub form sends a bare reference. */
@@ -2041,6 +2075,7 @@ window.__ModuleLoader__.load({
         updateSkill,
         checkUpdates,
         applyUpdates,
+        resetUpdateReceipt,
         installSkill,
         keepSkill,
         cleanupSkills,
@@ -2167,35 +2202,64 @@ window.__ModuleLoader__.load({
       });
     }
 
-    /**
-     * Whether the panel should run its one automatic update check: at least one
-     * tracked skill, and no check result yet or one older than the TTL.
-     */
-    function shouldAutoCheck(updates, skills, now = Date.now()) {
+    function trackedUpdateSkills(skills) {
       const listed = Array.isArray(skills) ? skills : [];
-      const tracked = listed.some((skill) => objectOf(skill?.installed) !== null && textOf(skill?.dir) !== '');
-      if (!tracked) return false;
-      const block = objectOf(updates);
-      const checkedAt = countOf(block?.checkedAt);
-      return checkedAt === 0 || now - checkedAt >= UPDATES_TTL_MS;
+      return listed
+        .map((entry) => objectOf(entry))
+        .filter((skill) => skill !== null && objectOf(skill.installed) !== null && textOf(skill.dir) !== '')
+        .map((skill) => textOf(skill.name))
+        .filter((name) => name !== '')
+        .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
     }
 
-    /** Available names the catalog says were called at least once; an unused library has no 常用 subset. */
-    function commonUpdateNames(skills, available) {
-      const used = new Set();
-      for (const entry of Array.isArray(skills) ? skills : []) {
-        const skill = objectOf(entry);
-        if (skill !== null && countOf(objectOf(skill.usage)?.count) > 0) used.add(textOf(skill.name));
+    function updateViewOf({ check, apply, availableCount, checkedAt }) {
+      const run = objectOf(check);
+      const applied = objectOf(apply);
+      if (run?.status === 'running') return 'checking';
+      if (applied?.status === 'running') return 'applying';
+      if (applied?.status === 'done') return 'result';
+      if (countOf(availableCount) > 0) return 'review';
+      if (countOf(checkedAt) > 0 || run?.status === 'failed') return 'latest';
+      return 'idle';
+    }
+
+    function updateCandidatesOf(data, check) {
+      const block = objectOf(objectOf(data)?.updates);
+      const listed = block !== null && Array.isArray(block.available) ? block.available : [];
+      const walk = objectOf(check) !== null && Array.isArray(check.found) ? check.found : [];
+      const rows = [];
+      const seen = new Set();
+      for (const entry of walk.length > 0 ? walk : listed) {
+        const row = objectOf(entry);
+        const name = textOf(row?.name);
+        if (name === '' || seen.has(name)) continue;
+        seen.add(name);
+        rows.push({ name, changedPaths: stringsOf(row?.changedPaths) });
       }
-      return nameListOf(available).filter((name) => used.has(name));
+      return rows;
     }
 
-    /** The checked names this check can still apply; a skill the user did not check is never touched. */
-    function autoUpdateTargets(settings, available) {
-      const block = objectOf(settings);
-      if (block === null || block.enabled !== true) return [];
-      const checked = new Set(autoUpdateNames(block.names));
-      return nameListOf(available).filter((name) => checked.has(name));
+    function updateTargetsOf(pick, names) {
+      const listed = nameListOf(names);
+      if (pick === null || pick === undefined) return listed;
+      const picked = new Set(nameListOf(pick));
+      return listed.filter((name) => picked.has(name));
+    }
+
+    function toggleUpdateTarget(pick, names, name) {
+      const listed = nameListOf(names);
+      const current = updateTargetsOf(pick, listed);
+      if (name === null || name === undefined) return current.length === listed.length ? [] : null;
+      const single = textOf(name);
+      if (single === '') return pick === null || pick === undefined ? null : current;
+      const next = new Set(current);
+      if (next.has(single)) next.delete(single);
+      else next.add(single);
+      return listed.filter((entry) => next.has(entry));
+    }
+
+    function canApplyUpdates(check, apply) {
+      return objectOf(check)?.status !== 'running' && objectOf(apply)?.status !== 'running';
     }
 
     /** The five buckets in the strip's order; their membership is decided by the Host. */
@@ -2292,7 +2356,7 @@ window.__ModuleLoader__.load({
     }
 
     /** Segmented single-choice control: the agent filter and the discover source both use it. */
-    function Segmented({ items, value, label, onChange }) {
+    function Segmented({ items, value, label, appearance, onChange }) {
       const buttons = useRef([]);
       const move = (event, index) => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
@@ -2306,7 +2370,7 @@ window.__ModuleLoader__.load({
         onChange(item.id);
         buttons.current[item.at]?.focus?.();
       };
-      return el('div', { className: 'skd-segmented', role: 'radiogroup', 'aria-label': label },
+      return el('div', { className: 'skd-segmented', role: 'radiogroup', 'aria-label': label, 'data-appearance': appearance },
         items.map((item, index) => el(Button, {
           key: item.id,
           type: 'button',
@@ -2649,14 +2713,54 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The preview is an in-page portal overlay, not a native <dialog>. The Electron renderer
-     * fails to paint a top-layer dialog and a blurred backdrop, leaving the page modal and
-     * half-painted; a fixed overlay paints inside the page's own layer.
+     * The one modal shell: an in-page portal overlay, not a native <dialog>. The Electron
+     * renderer fails to paint a top-layer dialog and a blurred backdrop, leaving the page
+     * modal and half-painted; a fixed overlay paints inside the page's own layer.
+     *
+     * Owns the contract both surfaces share: role/aria-modal, initial focus, Tab wrap,
+     * Escape and backdrop close, and focus returning to whatever opened it.
      */
+    function Overlay({ labelledBy, onClose, panelRef, initialFocusRef, className, children }) {
+      const returnFocus = useRef(null);
+      const closeRef = useRef(onClose);
+      closeRef.current = onClose;
+      useEffect(() => {
+        returnFocus.current = document.activeElement;
+        (initialFocusRef?.current ?? panelRef?.current)?.focus?.({ preventScroll: true });
+        return () => { returnFocus.current?.focus?.({ preventScroll: true }); };
+      }, []);
+      useEffect(() => {
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            closeRef.current();
+            return;
+          }
+          const panel = panelRef?.current ?? null;
+          if (event.key !== 'Tab' || panel === null) return;
+          const items = [...panel.querySelectorAll(FOCUSABLE)]
+            .filter((node) => node.disabled !== true && node.getClientRects().length > 0);
+          const next = trapFocus(items, document.activeElement, event.shiftKey);
+          if (next === null) return;
+          event.preventDefault();
+          next.focus();
+        };
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => window.removeEventListener('keydown', onKeyDown, true);
+      }, []);
+      return createPortal(el('div', { className: 'skd-previewOverlay' },
+        el('div', { className: 'skd-previewBackdrop', 'aria-hidden': true, onClick: onClose }),
+        el('div', {
+          className, role: 'dialog', 'aria-modal': 'true',
+          'aria-labelledby': labelledBy, ref: panelRef, tabIndex: -1,
+        }, children),
+      ), document.body);
+    }
+
     function SkillPreview({ target, t, runtimes, onClose }) {
       const panelRef = useRef(null);
       const closeButtonRef = useRef(null);
-      const returnFocus = useRef(null);
       const [file, setFile] = useState('');
       const [mode, setMode] = useState('read');
       const [retry, setRetry] = useState(0);
@@ -2670,8 +2774,6 @@ window.__ModuleLoader__.load({
       const filesToggleRef = useRef(null);
       const normalSize = useRef(null);
       const refreshPreview = useRef(false);
-      const closeRef = useRef(onClose);
-      closeRef.current = onClose;
       const titleId = 'skd-preview-title-' + useId();
       // The remembered window size is applied before paint, and the observer records every later one.
       useLayoutEffect(() => {
@@ -2690,31 +2792,6 @@ window.__ModuleLoader__.load({
         });
         observer.observe(panel);
         return () => observer.disconnect();
-      }, []);
-      // The old native dialog returned focus to its trigger on close, so the overlay does too.
-      useEffect(() => {
-        returnFocus.current = document.activeElement;
-        closeButtonRef.current?.focus({ preventScroll: true });
-        return () => { returnFocus.current?.focus?.({ preventScroll: true }); };
-      }, []);
-      useEffect(() => {
-        const onKeyDown = (event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            closeRef.current();
-            return;
-          }
-          if (event.key !== 'Tab' || panelRef.current === null) return;
-          const items = [...panelRef.current.querySelectorAll(FOCUSABLE)]
-            .filter((node) => node.disabled !== true && node.getClientRects().length > 0);
-          const next = trapFocus(items, document.activeElement, event.shiftKey);
-          if (next === null) return;
-          event.preventDefault();
-          next.focus();
-        };
-        window.addEventListener('keydown', onKeyDown, true);
-        return () => window.removeEventListener('keydown', onKeyDown, true);
       }, []);
       useEffect(() => {
         const force = refreshPreview.current;
@@ -2866,13 +2943,13 @@ window.__ModuleLoader__.load({
           agentTitles.length > 0 && el('span', { title: agentTitles.join(' · ') }, agentTitles.join(' · ')),
           el('span', null, t('preview.readOnlyNotice'))),
       );
-      return createPortal(el('div', { className: 'skd-previewOverlay' },
-        el('div', { className: 'skd-previewBackdrop', 'aria-hidden': true, onClick: onClose }),
-        el('div', {
-          className: 'skd-page skd-previewDialog', role: 'dialog', 'aria-modal': 'true',
-          'aria-labelledby': titleId, ref: panelRef, tabIndex: -1,
-        }, panelContent),
-      ), document.body);
+      return el(Overlay, {
+        labelledBy: titleId,
+        onClose,
+        panelRef,
+        initialFocusRef: closeButtonRef,
+        className: 'skd-page skd-previewDialog',
+      }, panelContent);
     }
 
     /** One installed skill: identity, description, calls, one switch, and its menu. */
@@ -3057,7 +3134,7 @@ window.__ModuleLoader__.load({
     function InstalledTab(props) {
       const {
         skills, t, frequentRule, pending, filtered, runtimes, memoKey, onReset, onDiscover,
-        expandedPath, confirmingPath, updatableNames,
+        expandedPath, confirmingPath, updatableNames, writesLocked,
         onToggle, onUpdate, onAskRemove, onConfirmRemove, onCancelRemove, onTogglePath, onPreview,
       } = props;
       const [limit, setLimit] = useState(ROW_BATCH);
@@ -3100,7 +3177,7 @@ window.__ModuleLoader__.load({
             && calls >= MIN_FREQUENT_CALLS
             && calls >= frequentRule.threshold,
           busy,
-          writesLocked: pending !== null,
+          writesLocked: writesLocked === true,
           pathShown: path !== '' && expandedPath === path,
           confirming: path !== '' && confirmingPath === path,
           updatable: updatableNames.has(name),
@@ -3115,12 +3192,9 @@ window.__ModuleLoader__.load({
       }));
     }
 
-    /**
-     * One discover result with its one-click install. The heading is the display title
-     * when the source sends one (Tencent sends a Chinese name), and the install identity
-     * (`name`, the kebab slug) always appears as the mono sub-label, so a row can never
-     * hide what would actually be installed. `memoKey` is read by memo's comparison only:
-     * the translator's identity survives a language switch, and the key changes then.
+    /** `memoKey` is read by memo's
+     * comparison only: the translator's identity survives a language switch, and the key
+     * changes then.
      */
     function DiscoverRowBase({ item, t, rank, installing, writesLocked, onInstall, onPreview }) {
       const slug = textOf(item?.name);
@@ -3131,103 +3205,99 @@ window.__ModuleLoader__.load({
       const updatedAt = textOf(item?.updatedAt);
       const installs = countOf(item?.installs);
       const installed = item?.installed === true;
-      // Some entries cannot be installed at all (a domain-like skills.sh source is not
-      // "owner/repo"). The Host says so before the click; the button carries that reason
-      // instead of letting the install fail. A Host that sends no flag stays installable.
+      // A source that cannot install (a domain-like skills.sh entry) says so before the click.
       const blocked = item?.installable === false;
       const reason = textOf(item?.installableReason) !== '' ? textOf(item.installableReason) : t('discover.notInstallable');
-      const buttonLabel = installed || installing
-        ? t(installed ? 'discover.installed' : 'discover.installing') + ' · ' + heading
-        : blocked ? t('discover.installBlockedAria', { name: heading, reason })
-          : t('discover.installAria', { name: heading });
+      const showRef = ref !== '' && ref !== heading;
+      const showSlug = slug !== '' && slug !== heading && slug !== ref;
+      const countTitle = installs > 0 ? t('discover.installsExact', { count: formatNumber(installs) }) : undefined;
       return el('li', { className: 'skd-rankItem', 'data-top': rank <= 3 ? '' : undefined },
-        el('span', { className: 'skd-rankNo', 'aria-hidden': true }, String(rank).padStart(2, '0')),
+        el('span', { className: 'skd-rankNo', 'aria-hidden': true }, String(rank)),
         el('div', { className: 'skd-rankMain' },
           el('div', { className: 'skd-rankTitle' },
             el('h3', { className: 'skd-rankName' }, el(Button, {
               className: 'skd-nameButton', title: t('preview.open', { name: heading }),
               'aria-label': t('preview.open', { name: heading }), onClick: () => onPreview(item),
             }, heading)),
-            version !== '' && el('span', { className: 'skd-rankVersion' }, t('discover.version', { version })),
-          ),
-          description !== '' && el('p', { className: 'skd-rankDesc', title: description }, description),
-          blocked && el('p', { className: 'skd-noteLine' }, reason),
-          (ref !== '' || slug !== '' || updatedAt !== '') && el('div', { className: 'skd-rankMeta' },
-            ref !== '' && el('span', { className: 'skd-slug', title: ref }, ref),
-            slug !== '' && slug !== ref && el('span', { className: 'skd-slug', title: slug }, slug),
-            updatedAt !== '' && el('span', { className: 'skd-micro' }, t('discover.updated', { date: updatedAt })),
-          ),
-        ),
-        el('div', { className: 'skd-rankInstalls', 'data-empty': installs > 0 ? undefined : '' },
-          installs > 0
-            ? [
-              el('b', { key: 'count' }, formatNumber(installs)),
-              el('span', { key: 'unit', className: 'skd-rankUnit' }, ' ' + t('discover.installsUnit')),
-            ]
-            : '—',
-        ),
-        el('div', { className: 'skd-rankAction' }, el(Button, {
-          type: 'button', className: 'skd-button',
-          'data-variant': 'outline',
-          'data-done': installed ? '' : undefined,
-          'aria-label': buttonLabel, 'aria-busy': installing || undefined,
-          title: blocked ? buttonLabel : undefined,
-          disabled: installed || blocked || writesLocked,
-          onClick: () => onInstall(item),
-        }, !installed && !installing && !blocked && el(Glyph, { name: 'plus', size: 14 }),
-        installed ? t('discover.installed') : installing ? t('discover.installing') : t('discover.install'))),
+            showRef && el('span', { className: 'skd-rankRepo', title: ref }, ref),
+            showSlug && el('span', { className: 'skd-rankRepo', title: slug }, slug),
+            version !== '' && el('span', { className: 'skd-rankVersion' }, t('discover.version', { version }))),
+          description !== '' && el('p', { className: 'skd-rankDesc', title: description }, description)),
+        el('div', { className: 'skd-rankInstalls' },
+          el('b', { title: countTitle }, formatCompactNumber(installs)),
+          updatedAt !== '' && el('span', { className: 'skd-rankUpdated' }, t('discover.updated', { date: updatedAt }))),
+        el('div', { className: 'skd-rankAction' },
+          installed ? el('span', { className: 'skd-rankDone' }, '✓ ' + t('discover.installed'))
+            : installing ? el(Button, {
+              type: 'button', className: 'skd-button skd-rankActionButton', 'data-variant': 'text',
+              disabled: true, 'aria-busy': true,
+            }, t('discover.installing'))
+              : blocked ? el('span', {
+                className: 'skd-rankBlocked', title: reason,
+                'aria-label': t('discover.installBlockedAria', { name: heading, reason }),
+              }, t('discover.notInstallable'))
+                : el(Button, {
+                  type: 'button', className: 'skd-button skd-rankActionButton', 'data-variant': 'text',
+                  'aria-label': t('discover.installAria', { name: heading }),
+                  disabled: writesLocked === true,
+                  onClick: () => onInstall(item),
+                }, '+ ' + t('discover.install'))),
       );
     }
     const DiscoverRow = memo(DiscoverRowBase);
 
-    /** Discover: pick a source, search it, install a result; every state is explicit. */
     function DiscoverTab(props) {
       const { t, discover, sources, queryDraft, onDraft, onSearch, onRetry, onSelectSource, onInstall, onPreview, pending } = props;
       const items = Array.isArray(discover.items) ? discover.items : [];
       const error = objectOf(discover.error);
-      const note = discoverNoteOf(discover.note, t);
       const other = sources.find((source) => source.id !== discover.source && source.disabled === false);
       const sourceLabel = sources.find((source) => source.id === discover.source)?.label ?? textOf(discover.source);
       const submittedQuery = textOf(discover.query);
-      const resultScope = submittedQuery !== ''
-        ? t('discover.queryScope', { source: sourceLabel, query: submittedQuery })
-        : sourceLabel;
+      const submitted = submittedQuery !== '';
+      const ready = discover.status === 'ready';
+      const usable = sources.some((source) => source.disabled === false);
+      const showHead = usable;
       const installingName = pending !== null && pending.kind === 'install' ? textOf(pending.target) : '';
       const searchId = 'skd-discover-query-' + useId();
       const githubId = 'skd-discover-github-' + useId();
+      const githubFormId = githubId + '-form';
+      const [githubOpen, setGithubOpen] = useState(false);
       const [githubDraft, setGithubDraft] = useState('');
       const installOne = useCallback((entry) => onInstall(entry, discover.source), [onInstall, discover.source]);
       const previewOne = useCallback((entry) => onPreview({ ...entry, source: discover.source }), [onPreview, discover.source]);
-      const popular = submittedQuery === '';
       const submitGithub = () => {
-        const ref = githubDraft.trim();
-        if (ref === '' || pending !== null) return;
-        void Promise.resolve(onInstall({ ref }, '')).then((ok) => { if (ok === true) setGithubDraft(''); });
+        const reference = githubDraft.trim();
+        if (reference === '' || pending !== null) return;
+        void Promise.resolve(onInstall({ ref: reference }, '')).then((ok) => { if (ok === true) setGithubDraft(''); });
       };
 
       let body;
-      if (discover.status === 'loading') {
-        body = el('ol', { className: 'skd-rankList', role: 'status', 'aria-busy': true, 'aria-label': t('discover.loading') },
-          [0, 1, 2, 3, 4, 5, 6, 7].map((index) => el('li', { key: index, className: 'skd-rankItem', 'aria-hidden': true },
-            el('span', { className: 'skd-skelBlock', style: { height: '12px', width: '18px', justifySelf: 'end' } }),
-            el('div', { className: 'skd-rankMain' },
-              el('span', { className: 'skd-skelBlock', style: { height: '15px', width: index % 2 === 0 ? '41%' : '33%' } }),
-              el('span', { className: 'skd-skelBlock', style: { height: '13px', width: index % 2 === 0 ? '88%' : '72%' } }),
-              el('span', { className: 'skd-skelBlock', style: { height: '12px', width: '26%' } }),
-            ),
-            el('span', { className: 'skd-skelBlock', style: { height: '14px', width: '68px', justifySelf: 'end' } }),
-            el('span', { className: 'skd-skelBlock', style: { height: '30px', width: '76px', justifySelf: 'end' } }),
-          )),
-        );
+      if (ready) {
+        body = items.length === 0
+          ? el('div', { className: 'skd-state' },
+            el('h3', { className: 'skd-stateTitle' }, t('discover.empty.title')),
+            el('p', { className: 'skd-stateBody' }, t('discover.empty.body')))
+          : el('ol', { className: 'skd-rankList', role: 'list' }, items.map((item, index) => {
+            const key = textOf(item?.id) !== '' ? textOf(item.id) : textOf(item?.name);
+            return el(DiscoverRow, {
+              key,
+              item,
+              t,
+              rank: index + 1,
+              memoKey: t('tab.discover'),
+              installing: installingName !== '' && textOf(item?.name) === installingName,
+              writesLocked: pending !== null,
+              onInstall: installOne,
+              onPreview: previewOne,
+            });
+          }));
       } else if (discover.status === 'error') {
         body = el('div', { className: 'skd-state', role: 'alert' },
           el('h3', { className: 'skd-stateTitle' }, t('discover.error.title')),
           el('p', { className: 'skd-stateBody' },
             error !== null && error.offline === true
               ? t('status.offlineInline')
-              : describeFailure(error?.code ?? null, error?.message ?? null, t),
-          ),
-          el('p', { className: 'skd-stateBody' }, resultScope),
+              : describeFailure(error?.code ?? null, error?.message ?? null, t)),
           el('div', { className: 'skd-stateActions' },
             other !== undefined && el(Button, {
               type: 'button',
@@ -3238,59 +3308,56 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'skd-button',
               onClick: onRetry,
-            }, t('action.retry')),
-          ),
+            }, t('action.retry'))),
         );
-      } else if (discover.status === 'ready' && items.length === 0) {
-        body = el('div', { className: 'skd-state' },
-          el('h3', { className: 'skd-stateTitle' }, t('discover.empty.title')),
-          el('p', { className: 'skd-stateBody' }, t('discover.empty.body')),
-        );
-      } else if (discover.status === 'ready') {
-        body = el('ol', { className: 'skd-rankList', role: 'list' }, items.map((item, index) => {
-          const key = textOf(item?.id) !== '' ? textOf(item.id) : textOf(item?.name);
-          return el(DiscoverRow, {
-            key,
-            item,
-            t,
-            rank: index + 1,
-            memoKey: t('tab.discover'),
-            installing: installingName !== '' && textOf(item?.name) === installingName,
-            writesLocked: pending !== null,
-            onInstall: installOne,
-            onPreview: previewOne,
-          });
-        }));
-      } else if (!sources.some((source) => !source.disabled)) {
+      } else if (usable === false) {
         body = el('div', { className: 'skd-state' },
           el('h3', { className: 'skd-stateTitle' }, t('discover.unavailableTitle')),
           el('p', { className: 'skd-stateBody' }, t('discover.unavailableBody')),
         );
       } else {
-        body = el('div', { className: 'skd-state' },
-          el('span', { className: 'skd-stateIcon' }, el(Glyph, { name: 'search', size: 24 })),
-          el('h3', { className: 'skd-stateTitle' }, t('discover.idle.title')),
-          el('p', { className: 'skd-stateBody' }, t('discover.idle.body')),
-          el('div', { className: 'skd-stateActions' }, el(Button, {
-            type: 'button', className: 'skd-button', disabled: discover.source === null,
-            onClick: () => onSearch(''),
-          }, t('discover.popular'))),
-        );
+        body = el('ol', { className: 'skd-rankList', role: 'status', 'aria-busy': true, 'aria-label': t('discover.loading') },
+          [0, 1, 2, 3, 4, 5, 6, 7].map((index) => el('li', { key: index, className: 'skd-rankItem', 'aria-hidden': true },
+            el('span', { className: 'skd-skelBlock', style: { height: '12px', width: '14px' } }),
+            el('div', { className: 'skd-rankMain' },
+              el('span', { className: 'skd-skelBlock', style: { height: '15px', width: index % 2 === 0 ? '34%' : '28%' } }),
+              el('span', { className: 'skd-skelBlock', style: { height: '13px', width: index % 2 === 0 ? '82%' : '66%' } })),
+            el('span', { className: 'skd-skelBlock', style: { height: '14px', width: '52px', justifySelf: 'end' } }),
+            el('span', { className: 'skd-skelBlock', style: { height: '14px', width: '48px', justifySelf: 'end' } }))));
       }
 
-      return el('div', { className: 'skd-panel' },
-        el(SectionHeading, { title: t('discover.title'), body: t('discover.body') }),
-        el('search', { 'aria-label': t('discover.searchLabel') },
-          el('form', {
-            className: 'skd-searchRow', action: ROUTE_DISCOVER, method: 'post', 'aria-label': t('discover.searchLabel'),
-            onSubmit: (event) => {
-              event.preventDefault();
-              if (discover.source !== null && discover.status !== 'loading') onSearch();
+      return el('div', { className: 'skd-panel skd-discover' },
+        el('div', { className: 'skd-discoverHead' },
+          el('h2', { className: 'skd-eyebrow' }, t('discover.eyebrow')),
+          ready && el('span', { className: 'skd-rankCount', role: 'status' },
+            t(submitted ? 'discover.results' : 'discover.popularResults', { count: items.length }))),
+        el('div', { className: 'skd-searchBlock' },
+          el('label', { className: 'skd-searchLabel', htmlFor: searchId }, t('discover.searchLabel')),
+          el('search', { 'aria-label': t('discover.searchLabel') },
+            el('form', {
+              className: 'skd-searchLine', action: ROUTE_DISCOVER, method: 'post', 'aria-label': t('discover.searchLabel'),
+              onSubmit: (event) => {
+                event.preventDefault();
+                if (discover.source !== null && discover.status !== 'loading') onSearch();
+              },
             },
-          },
-          sources.length > 0 && el('div', { className: 'skd-sourceField' },
-            el('span', { className: 'skd-fieldLabel' }, t('discover.source')),
-            el(Segmented, {
+            el(Glyph, { name: 'search', size: 16 }),
+            el(Input, {
+              id: searchId, name: 'query', className: 'skd-searchInput', type: 'search', value: queryDraft,
+              placeholder: t('discover.placeholder'), autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false, enterKeyHint: 'search',
+              disabled: discover.source === null,
+              onChange: (event) => onDraft(event.target.value),
+              onKeyDown: (event) => {
+                // Let normal Enter use native form submission; suppress only IME confirmation.
+                if (event.key === 'Enter' && (event.nativeEvent?.isComposing || event.nativeEvent?.keyCode === 229)) event.preventDefault();
+              },
+            }),
+            el(Button, {
+              type: 'submit', className: 'skd-button skd-searchSubmit', 'data-variant': 'text',
+              disabled: discover.source === null || discover.status === 'loading',
+            }, t('action.search'))))),
+        showHead && el('div', { className: 'skd-discoverBar' },
+          sources.length > 0 && el(Segmented, {
             items: sources.map((source) => ({
               id: source.id,
               label: source.label,
@@ -3299,59 +3366,41 @@ window.__ModuleLoader__.load({
             })),
             value: discover.source,
             label: t('discover.source'),
+            appearance: 'underline',
             onChange: onSelectSource,
-          })),
-          el(Input, { type: 'hidden', name: 'source', value: textOf(discover.source) }),
-          el('div', { className: 'skd-searchField' },
-            el('label', { className: 'skd-fieldLabel', htmlFor: searchId }, t('discover.searchLabel')),
-            el('div', { className: 'skd-searchBox' }, el(Glyph, { name: 'search' }), el(Input, {
-              id: searchId, name: 'query', className: 'skd-input', type: 'search', value: queryDraft,
-              placeholder: t('discover.placeholder'), autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false, enterKeyHint: 'search',
-              disabled: discover.source === null,
-              onChange: (event) => onDraft(event.target.value),
-              onKeyDown: (event) => {
-                // Let normal Enter use native form submission; suppress only IME confirmation.
-                if (event.key === 'Enter' && (event.nativeEvent?.isComposing || event.nativeEvent?.keyCode === 229)) event.preventDefault();
-              },
-            }))),
+          }),
           el(Button, {
-            type: 'submit', className: 'skd-button', 'data-variant': 'primary',
-            disabled: discover.source === null || discover.status === 'loading',
-          }, t('action.search')),
-        )),
-        // A repository is not searchable, so GitHub installs use one reference field of their own.
-        el('form', {
-          className: 'skd-searchRow', action: ROUTE_ACTION, method: 'post', 'aria-label': t('discover.githubLabel'),
+            type: 'button', className: 'skd-button skd-githubToggle', 'data-variant': 'text',
+            'aria-expanded': githubOpen, 'aria-controls': githubFormId,
+            onClick: () => setGithubOpen((value) => !value),
+          }, el(Glyph, { name: githubOpen ? 'minus' : 'plus', size: 14 }), t('discover.githubLabel'))),
+        // A repository is not searchable, so GitHub installs keep one reference field of their own.
+        githubOpen && el('form', {
+          className: 'skd-githubForm', id: githubFormId, action: ROUTE_ACTION, method: 'post',
+          'aria-label': t('discover.githubLabel'),
           onSubmit: (event) => { event.preventDefault(); submitGithub(); },
         },
-          el('div', { className: 'skd-searchField' },
-            el('label', { className: 'skd-fieldLabel', htmlFor: githubId }, t('discover.githubLabel')),
-            el(Input, {
-              id: githubId, name: 'ref', className: 'skd-input', type: 'text', value: githubDraft,
-              placeholder: t('discover.githubPlaceholder'), autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false,
-              onChange: (event) => setGithubDraft(event.target.value),
-              onKeyDown: (event) => {
-                // Let normal Enter use native form submission; suppress only IME confirmation.
-                if (event.key === 'Enter' && (event.nativeEvent?.isComposing || event.nativeEvent?.keyCode === 229)) event.preventDefault();
-              },
-            })),
+          el('label', { className: 'skd-visuallyHidden', htmlFor: githubId }, t('discover.githubLabel')),
+          el(Input, {
+            id: githubId, name: 'ref', className: 'skd-input', type: 'text', value: githubDraft,
+            placeholder: t('discover.githubPlaceholder'), autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false,
+            onChange: (event) => setGithubDraft(event.target.value),
+            onKeyDown: (event) => {
+              if (event.key === 'Enter' && (event.nativeEvent?.isComposing || event.nativeEvent?.keyCode === 229)) event.preventDefault();
+            },
+          }),
           el(Button, {
-            type: 'submit', className: 'skd-button', 'data-variant': 'primary',
+            type: 'submit', className: 'skd-button', 'data-variant': 'outline',
             disabled: githubDraft.trim() === '' || pending !== null,
-          }, t('discover.githubSubmit')),
-        ),
-        discover.status === 'ready' && el('div', { className: 'skd-resultLine skd-discoverResults', role: 'status' },
-          el('span', null, popular ? t('discover.popularScope', { source: sourceLabel }) : resultScope),
-          el('span', null, t(popular ? 'discover.popularResults' : 'discover.results', { count: items.length }))),
-        // A Host hint about how these results were chosen (an empty query falls back to a listing);
-        // the popular header already says that, so keep the note for actual searches only.
-        discover.status === 'ready' && note !== '' && popular === false && el('p', { className: 'skd-noteLine', role: 'note' }, note),
-        discover.status === 'ready' && items.length > 0 && el('div', { className: 'skd-rankHead', 'aria-hidden': true },
-          el('span', null, t('discover.columnRank')),
-          el('span', null, t('discover.columnSkill')),
-          el('span', null, t('discover.columnInstalls')),
-          el('span')),
-        body,
+          }, t('discover.githubSubmit'))),
+        submitted && el('p', { className: 'skd-noteLine' }, t('discover.queryScope', { source: sourceLabel, query: submittedQuery })),
+        el('div', { className: 'skd-rankTable' },
+          showHead && el('div', { className: 'skd-rankHead', 'aria-hidden': true },
+            el('span', null, t('discover.columnRank')),
+            el('span', null, t('discover.columnSkill')),
+            el('span', null, t('discover.columnInstalls')),
+            el('span')),
+          body),
       );
     }
 
@@ -3655,7 +3704,7 @@ window.__ModuleLoader__.load({
      */
     function DiagnosisTab(props) {
       const {
-        diagnosis, catalog, trash, t, view, setView, pending, rowNotes,
+        diagnosis, catalog, trash, t, view, setView, pending, writesLocked, rowNotes,
         onPreview, onCleanup, onKeep, onRestore,
       } = props;
       const block = objectOf(diagnosis);
@@ -3689,7 +3738,7 @@ window.__ModuleLoader__.load({
       const selectedSet = new Set(selected);
       const selectable = rows.filter((row) => row.can.disable === true || row.can.remove === true || row.can.keep === true);
       const allSelected = selectable.length > 0 && selectable.every((row) => selectedSet.has(row.name));
-      const writable = pending === null;
+      const writable = writesLocked !== true;
       const catalogByName = useMemo(() => {
         const entries = new Map();
         for (const skill of Array.isArray(catalog) ? catalog : []) {
@@ -3899,13 +3948,173 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function UpdateDialog(props) {
+      const {
+        t, view, check, apply, available, targets, pick, checkedAt, tracked,
+        onCheck, onApply, onToggle, onToggleAll, onClose,
+      } = props;
+      const panelRef = useRef(null);
+      const titleId = 'skd-update-title-' + useId();
+      const run = objectOf(check);
+      const applied = objectOf(apply);
+      const checking = run?.status === 'running';
+      const applying = applied?.status === 'running';
+      const failed = run?.status === 'failed';
+      const failure = textOf(run?.failure);
+      const done = countOf(run?.done);
+      const total = countOf(run?.total);
+      const cursor = countOf(run?.cursor);
+      const walkFound = objectOf(run) !== null && Array.isArray(run.found) ? run.found : [];
+      const applyDone = countOf(applied?.done);
+      const applyTotal = countOf(applied?.total);
+      const results = objectOf(applied) !== null && Array.isArray(applied.results)
+        ? applied.results.map((entry) => objectOf(entry)).filter((entry) => entry !== null)
+        : [];
+      const selected = new Set(targets);
+      const allSelected = pick === null || (available.length > 0 && targets.length === available.length);
+      const failedResults = results.filter((entry) => entry.ok !== true);
+      const succeeded = results.length - failedResults.length;
+      const batch = tracked.slice(cursor, cursor + UPDATE_CHECK_CHUNK);
+      const applyNames = [...new Set([...targets, ...results.map((entry) => textOf(entry.name))])];
+      const current = targets.find((name) => results.some((entry) => textOf(entry.name) === name) === false) ?? '';
+      const checkedLabel = checkedAt > 0 ? t('updates.lastChecked', { time: formatClock(checkedAt) }) : t('updates.never');
+      const progressOf = (value, max, label) => (max > 0
+        ? el('progress', { className: 'skd-updateProgress', max, value, 'aria-label': label })
+        : el('progress', { className: 'skd-updateProgress', 'aria-label': label }));
+      const resultRow = (entry) => {
+        const ok = entry.ok === true;
+        const reason = describeFailure(entry.code, entry.message, t);
+        return el('li', { key: textOf(entry.name) },
+          el('div', { className: 'skd-updateRow' },
+            el('span', { 'aria-hidden': true }),
+            el('span', { className: 'skd-updateRowName' }, textOf(entry.name)),
+            el('span', {
+              className: 'skd-updateRowStatus', 'data-tone': ok ? 'ok' : 'error', title: ok ? undefined : textOf(entry.code),
+            }, ok ? t('updates.rowUpdated') : t('updates.rowFailed', { reason }))));
+      };
+      const applyRow = (name) => {
+        const entry = results.find((row) => textOf(row.name) === name);
+        const state = entry === undefined ? (name === current ? 'busy' : 'waiting')
+          : entry.ok === true ? 'ok' : 'error';
+        const label = state === 'ok' ? t('updates.rowUpdated')
+          : state === 'error' ? t('updates.rowFailed', { reason: describeFailure(entry.code, entry.message, t) })
+            : state === 'busy' ? t('updates.rowApplying') : t('updates.rowWaiting');
+        return el('li', { key: name },
+          el('div', { className: 'skd-updateRow' },
+            el('span', { 'aria-hidden': true }),
+            el('span', { className: 'skd-updateRowName' }, name),
+            el('span', {
+              className: 'skd-updateRowStatus',
+              'data-tone': state === 'ok' ? 'ok' : state === 'error' ? 'error' : state === 'busy' ? 'busy' : undefined,
+              title: state === 'error' ? textOf(entry.code) : undefined,
+            }, label)));
+      };
+
+      let body = null;
+      let secondary = null;
+      let primary = null;
+      if (view === 'checking') {
+        body = [
+          progressOf(done, total, t('updates.checking', { done, total })),
+          el('p', { className: 'skd-updateStatus', role: 'status', 'aria-live': 'polite' }, t('updates.checking', { done, total })),
+          batch.length > 0 && el('p', { className: 'skd-updateBatch' }, t('updates.checkingBatch', { names: batch.join(' · ') })),
+          el('p', { className: 'skd-updateBatch' }, t('updates.checkingFound', { count: walkFound.length })),
+          el('p', { className: 'skd-noteLine' }, t('updates.checkingHint')),
+        ];
+      } else if (view === 'applying') {
+        body = [
+          progressOf(applyDone, applyTotal, t('updates.applying', { done: applyDone, total: applyTotal })),
+          el('p', { className: 'skd-updateStatus', role: 'status', 'aria-live': 'polite' }, t('updates.applying', { done: applyDone, total: applyTotal })),
+          current !== '' && el('p', { className: 'skd-updateBatch' }, t('updates.applyingCurrent', { name: current })),
+          el('ul', { className: 'skd-updateList' }, applyNames.map(applyRow)),
+          el('p', { className: 'skd-noteLine' }, t('updates.applyingHint')),
+        ];
+      } else if (view === 'review') {
+        body = [
+          el('p', { className: 'skd-updateReceipt' }, t('updates.available', { count: available.length })),
+          el('p', { className: 'skd-updateBatch' }, t('updates.selectedCount', { selected: targets.length, total: available.length })),
+          el('ul', { className: 'skd-updateList' }, available.map((entry) => el('li', { key: entry.name },
+            el('label', { className: 'skd-updateRow' },
+              el(Input, {
+                type: 'checkbox', className: 'skd-updateRowCheck',
+                checked: selected.has(entry.name),
+                onChange: () => onToggle(entry.name),
+              }),
+              el('span', { className: 'skd-updateRowName' }, entry.name),
+              el('span', { className: 'skd-updateRowMeta', title: entry.changedPaths.join('\n') },
+                t('updates.filesChanged', { count: entry.changedPaths.length })))))),
+        ];
+        secondary = el(Button, {
+          type: 'button', className: 'skd-button', 'data-variant': 'text',
+          onClick: () => onToggleAll(),
+        }, t(allSelected ? 'updates.selectNone' : 'updates.selectAll'));
+        primary = el(Button, {
+          type: 'button', className: 'skd-button', 'data-variant': 'primary',
+          disabled: targets.length === 0,
+          onClick: () => { void onApply(targets); },
+        }, t(allSelected ? 'updates.applyAll' : 'updates.applySelected', { count: targets.length }));
+      } else if (view === 'result') {
+        body = [
+          el('p', { className: 'skd-updateReceipt' }, t('updates.applied', { ok: succeeded, failed: failedResults.length })),
+          failedResults.length > 0 && el('ul', { className: 'skd-updateList' }, failedResults.map(resultRow)),
+        ];
+        primary = failedResults.length > 0 ? el(Button, {
+          type: 'button', className: 'skd-button', 'data-variant': 'primary',
+          onClick: () => { void onApply(failedResults.map((entry) => textOf(entry.name))); },
+        }, t('updates.retryFailed', { count: failedResults.length })) : null;
+      } else if (view === 'latest') {
+        body = failed ? [] : [el('p', { className: 'skd-updateReceipt' }, t('updates.resultAll'))];
+      } else {
+        body = tracked.length === 0
+          ? [
+            el('p', { className: 'skd-updateStatus' }, t('updates.noTrackedTitle')),
+            el('p', { className: 'skd-updateBatch' }, t('updates.noTrackedBody')),
+          ]
+          : [el('p', { className: 'skd-updateStatus' }, t('updates.idleBody'))];
+        primary = tracked.length === 0 ? null : el(Button, {
+          type: 'button', className: 'skd-button', 'data-variant': 'primary',
+          onClick: () => { void onCheck(); },
+        }, t('updates.check'));
+      }
+
+      return el(Overlay, {
+        labelledBy: titleId,
+        onClose,
+        panelRef,
+        className: 'skd-page skd-updateDialog',
+      },
+      el('header', { className: 'skd-updateDialogHead' },
+        el('div', { className: 'skd-updateDialogIdentity' },
+          el('span', { className: 'skd-updateDialogEyebrow' }, t('updates.eyebrow')),
+          el('h2', { id: titleId, className: 'skd-updateDialogTitle' }, t('updates.panelTitle'))),
+        el('div', { className: 'skd-updateDialogTools' },
+          el('span', { className: 'skd-updateDialogStatus' }, checkedLabel),
+          el(Button, {
+            type: 'button', className: 'skd-iconButton', 'aria-label': t('action.dismiss'),
+            title: t('action.dismiss'), onClick: onClose,
+          }, el(Glyph, { name: 'close', size: 20 })))),
+      el('div', { className: 'skd-updateDialogBody' },
+        failed && el('p', { className: 'skd-updateError', title: failure },
+          t('updates.interrupted', { done, total })),
+        body),
+      el('footer', { className: 'skd-updateDialogFoot' },
+        secondary,
+        view !== 'idle' && el(Button, {
+          type: 'button', className: 'skd-button', 'data-variant': 'text',
+          disabled: checking || applying,
+          onClick: () => { void onCheck(); },
+        }, t('updates.checkAgain')),
+        el(Button, { type: 'button', className: 'skd-button', onClick: onClose }, t('action.dismiss')),
+        primary));
+    }
+
     // ---------------------------------------------------------------- page
     /** The panel: header, tab bar, scrolling body, and the footer status line. */
     function SkillDashboardPage(props) {
       const {
         useDashboard, t, refresh, setInvocation, removeSkill, restoreSkill, updateSkill,
         installSkill, keepSkill, cleanupSkills, selectSource, runDiscover, dismissNote,
-        checkUpdates, applyUpdates,
+        checkUpdates, applyUpdates, resetUpdateReceipt,
       } = props;
       const snapshot = useDashboard((current) => current);
       const data = objectOf(snapshot.data);
@@ -3924,16 +4133,9 @@ window.__ModuleLoader__.load({
       const [sort, setSort] = useState('usage');
       const [usageView, setUsageView] = useState({ period: '7', start: '', end: '', query: '', selected: '', sort: { key: 'count', direction: 'descending' } });
       const [diagnosisView, setDiagnosisView] = useState({ bucket: 'cleanup', query: '', selected: [] });
-      const [updatesDismissed, setUpdatesDismissed] = useState(false);
       const [updatesOpen, setUpdatesOpen] = useState(false);
-      const [autoUpdate, setAutoUpdate] = useState(() => readAutoUpdateSettings(storageOf()));
-      const [pickerOpen, setPickerOpen] = useState(false);
-      const updateWrapRef = useRef(null);
+      const [updatePick, setUpdatePick] = useState(null);
       const updateTriggerRef = useRef(null);
-      const updatePanelRef = useRef(null);
-      const chooseRef = useRef(null);
-      const autoAppliedSeq = useRef(0);
-      const autoChecked = useRef(false);
       const scrollRef = useRef(null);
       const libraryInputRef = useRef(null);
       const contentRef = useRef(null);
@@ -3941,7 +4143,6 @@ window.__ModuleLoader__.load({
       const focusNextPage = useRef(false);
       const pageId = 'skd-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
       const libraryInputId = pageId + '-query';
-      const updatePanelId = pageId + '-updates';
 
       const scrollContainer = () => {
         const scroller = scrollRef.current;
@@ -4031,182 +4232,41 @@ window.__ModuleLoader__.load({
 
       const invocable = useMemo(() => skills.filter((skill) => skill.modelInvocable === true).length, [skills]);
 
-      const updatesProgress = objectOf(snapshot.updatesProgress) ?? { done: 0, total: 0 };
-      const updatesError = textOf(snapshot.updatesError);
-      const updatingAll = objectOf(snapshot.updatingAll);
       const updatesCheckedAt = countOf(updates.checkedAt);
-      const updatesCheckSeq = countOf(snapshot.updatesCheckSeq);
-      const availableNameList = useMemo(
-        () => availableUpdates.map((entry) => textOf(entry.name)),
-        [availableUpdates],
-      );
-      const commonNames = useMemo(() => commonUpdateNames(skills, availableNameList), [skills, availableNameList]);
-      const autoTargets = useMemo(
-        () => autoUpdateTargets(autoUpdate, availableNameList),
-        [autoUpdate, availableNameList],
-      );
-      const autoBusy = pending !== null || updatingAll !== null || snapshot.updatesChecking === true;
-      const saveAutoUpdate = (next) => { setAutoUpdate(writeAutoUpdateSettings(storageOf(), next)); };
-      const updatesChecking = snapshot.updatesChecking === true;
-      const updatePillTone = availableUpdates.length > 0 && updatesDismissed === false ? 'accent'
-        : updatesError !== '' ? 'error' : 'ok';
-      // Keep the count visible while a check runs; the dot and the panel carry progress.
-      const updatePillLabel = availableUpdates.length > 0
-        ? t('updates.pill', { count: availableUpdates.length })
-        : updatesChecking ? t('updates.pillCheckingStart')
-          : updatesError !== ''
-            ? t('updates.pillInterrupted')
-            : updatesCheckedAt > 0 ? t('updates.pillLatest') : t('updates.pillNone');
-      const closePicker = () => {
-        setPickerOpen(false);
-        chooseRef.current?.focus({ preventScroll: true });
-      };
+      const updateCheck = objectOf(snapshot.updateCheck);
+      const updateApply = objectOf(snapshot.updateApply);
+      const updateCandidates = useMemo(() => updateCandidatesOf(data, updateCheck), [data, updateCheck]);
+      const updateNameList = useMemo(() => updateCandidates.map((entry) => textOf(entry.name)), [updateCandidates]);
+      const updateTracked = useMemo(() => trackedUpdateSkills(skills), [skills]);
+      const updateTargets = useMemo(() => updateTargetsOf(updatePick, updateNameList), [updatePick, updateNameList]);
+      const updateView = updateViewOf({
+        check: updateCheck, apply: updateApply, availableCount: updateNameList.length, checkedAt: updatesCheckedAt,
+      });
+      const updateBusy = updateCheck?.status === 'running' || updateApply?.status === 'running';
+      const writesLocked = pending !== null || updateApply?.status === 'running';
+      const updateTone = updateCheck?.status === 'failed' ? 'error'
+        : updateBusy || updateNameList.length > 0 ? 'accent' : 'muted';
+      const updatePillLabel = updateCheck?.status === 'running'
+        ? (countOf(updateCheck.total) > 0
+          ? t('updates.pillChecking', { done: countOf(updateCheck.done), total: countOf(updateCheck.total) })
+          : t('updates.pillCheckingStart'))
+        : updateApply?.status === 'running'
+          ? t('updates.pillApplying', { done: countOf(updateApply.done), total: countOf(updateApply.total) })
+          : updateCheck?.status === 'failed' ? t('updates.pillInterrupted')
+            : updateNameList.length > 0 ? t('updates.pill', { count: updateNameList.length })
+              : updatesCheckedAt > 0 ? t('updates.pillLatest') : t('updates.pillNone');
       const closeUpdates = () => {
         setUpdatesOpen(false);
-        setPickerOpen(false);
+        if (typeof resetUpdateReceipt === 'function') resetUpdateReceipt();
         updateTriggerRef.current?.focus({ preventScroll: true });
       };
-      const updateSummaryBody = el('div', { className: 'skd-updatePanelBody' },
-        el('div', { className: 'skd-updatePanelHead' },
-          el('span', { className: 'skd-updatePanelTitle' }, t('updates.panelTitle')),
-          el('span', { className: 'skd-updatePanelStatus' },
-            updatesChecking
-              ? t('updates.checking', { done: countOf(updatesProgress.done), total: countOf(updatesProgress.total) })
-              : updatesCheckedAt > 0 ? t('updates.lastChecked', { time: formatClock(updatesCheckedAt) }) : t('updates.never'))),
-        availableUpdates.length > 0
-          ? el('p', { className: 'skd-updateSummary' }, t('updates.panelAvailable', { count: availableUpdates.length }))
-          : el('p', { className: 'skd-updateSummary skd-updateSummaryQuiet' },
-            updatesCheckedAt > 0 ? t('updates.pillLatest') : t('updates.never')),
-        availableUpdates.length > 0 && el('div', { className: 'skd-updateActions' },
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'primary', disabled: autoBusy,
-            onClick: () => { void applyUpdates(availableNameList); },
-          }, updatingAll !== null
-            ? t('updates.applying', { done: countOf(updatingAll.done), total: countOf(updatingAll.total) })
-            : t('updates.applyAll', { count: availableUpdates.length })),
-          commonNames.length > 0 && commonNames.length < availableUpdates.length && el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'outline', disabled: autoBusy,
-            onClick: () => { void applyUpdates(commonNames); },
-          }, t('updates.applyCommon', { count: commonNames.length })),
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text',
-            onClick: () => { setInvocationFilter('updatable'); closeUpdates(); },
-          }, t('updates.onlyAvailable'))),
-        el('div', { className: 'skd-updateAuto' },
-          el(Switch, {
-            checked: autoUpdate.enabled === true,
-            label: t('updates.autoToggle'),
-            hint: t('updates.autoHint'),
-            onChange: (checked) => {
-              saveAutoUpdate({ enabled: checked, names: autoUpdate.names });
-              if (checked && autoUpdate.names.length === 0) setPickerOpen(true);
-            },
-          }, t('updates.autoToggle')),
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text', ref: chooseRef,
-            onClick: () => { setPickerOpen(true); },
-          }, t('updates.autoChoose', { count: autoUpdate.names.length }))),
-        updatesError !== '' && el('p', { className: 'skd-updateError', title: updatesError },
-          t('updates.interrupted', { done: countOf(updatesProgress.done), total: countOf(updatesProgress.total) })),
-        el('div', { className: 'skd-updateFoot' },
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text',
-            disabled: updatesChecking || updatingAll !== null,
-            onClick: () => { void checkUpdates({ refresh: true }); },
-          }, t('updates.check')),
-          availableUpdates.length > 0 && updatesDismissed === false && el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text',
-            onClick: () => { setUpdatesDismissed(true); closeUpdates(); },
-          }, t('updates.dismiss'))));
-      const updatePickerBody = el('div', { className: 'skd-updatePanelBody' },
-        el('div', { className: 'skd-updatePanelHead' },
-          el(Button, { type: 'button', className: 'skd-button', 'data-variant': 'text', onClick: closePicker },
-            t('updates.autoBack')),
-          el('span', { className: 'skd-updatePanelTitle' }, t('updates.autoPicker')),
-          el(Button, { type: 'button', className: 'skd-button', 'data-variant': 'text', onClick: closePicker },
-            t('updates.autoDone'))),
-        el('p', { className: 'skd-updateHint' }, t('updates.autoHint')),
-        el('div', { className: 'skd-updatePickerActions' },
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text',
-            onClick: () => saveAutoUpdate({ enabled: autoUpdate.enabled, names: [...autoUpdate.names, ...availableNameList] }),
-          }, t('updates.autoAll')),
-          el(Button, {
-            type: 'button', className: 'skd-button', 'data-variant': 'text',
-            onClick: () => saveAutoUpdate({ enabled: autoUpdate.enabled, names: [] }),
-          }, t('updates.autoNone'))),
-        availableUpdates.length === 0
-          ? el('p', { className: 'skd-updateHint' }, t('updates.autoEmpty'))
-          : el('ul', { className: 'skd-updatePickerList' }, availableUpdates.map((entry) => {
-            const name = textOf(entry.name);
-            return el('li', { key: name },
-              el('label', { className: 'skd-updatePickerItem' },
-                el(Input, {
-                  type: 'checkbox', className: 'skd-updateCheckInput',
-                  checked: autoUpdate.names.includes(name),
-                  onChange: (event) => saveAutoUpdate({
-                    enabled: autoUpdate.enabled,
-                    names: event.target.checked
-                      ? [...autoUpdate.names, name]
-                      : autoUpdate.names.filter((selected) => selected !== name),
-                  }),
-                }),
-                el('span', null, name)));
-          })));
-
-
-      // One attempt per finished check. A settings edit is not a check, so ticking a name
-      // never writes on its own, and a row that failed is not retried until the next check.
+      const toggleUpdate = (name) => { setUpdatePick((current) => toggleUpdateTarget(current, updateNameList, name)); };
+      const toggleAllUpdates = () => { setUpdatePick((current) => toggleUpdateTarget(current, updateNameList, null)); };
+      const updateCompletedAt = countOf(updateCheck?.completedAt);
       useEffect(() => {
-        if (updatesCheckSeq <= autoAppliedSeq.current) return;
-        if (snapshot.updatesChecking === true || updatingAll !== null) return;
-        autoAppliedSeq.current = updatesCheckSeq;
-        if (autoUpdate.enabled !== true || autoTargets.length === 0) return;
-        void applyUpdates(autoTargets, { auto: true });
-      }, [updatesCheckSeq, autoUpdate, autoTargets, snapshot.updatesChecking, updatingAll, applyUpdates]);
-
-      // The picker lives inside the header popover; opening it moves focus into the list.
-      useEffect(() => {
-        if (pickerOpen === true) updatePanelRef.current?.querySelector('.skd-updatePickerItem input')?.focus?.({ preventScroll: true });
-      }, [pickerOpen]);
-      useEffect(() => {
-        if (updatesOpen === false) return undefined;
-        const onPointer = (event) => {
-          if (updateWrapRef.current?.contains(event.target)) return;
-          setUpdatesOpen(false);
-          setPickerOpen(false);
-        };
-        document.addEventListener('pointerdown', onPointer, true);
-        return () => document.removeEventListener('pointerdown', onPointer, true);
-      }, [updatesOpen]);
-      useEffect(() => {
-        if (updatesOpen === false) return undefined;
-        updatePanelRef.current?.focus({ preventScroll: true });
-        return undefined;
-      }, [updatesOpen]);
-      // Escape belongs to the popover. Capture it before the host view can act on the same key.
-      useEffect(() => {
-        if (updatesOpen === false) return undefined;
-        const onKeyDown = (event) => {
-          if (event.key !== 'Escape') return;
-          event.preventDefault();
-          event.stopPropagation();
-          setUpdatesOpen(false);
-          setPickerOpen(false);
-          updateTriggerRef.current?.focus({ preventScroll: true });
-        };
-        document.addEventListener('keydown', onKeyDown, true);
-        return () => document.removeEventListener('keydown', onKeyDown, true);
-      }, [updatesOpen]);
-
-      // One automatic check after the first successful load, when nothing was
-      // checked in the last six hours and the Host tracks at least one skill.
-      useEffect(() => {
-        if (autoChecked.current || data === null || snapshot.updatesChecking === true) return;
-        if (!updatesSupported || !shouldAutoCheck(updates, skills)) return;
-        autoChecked.current = true;
-        void checkUpdates({ refresh: false });
-      }, [data, updates, updatesSupported, skills, snapshot.updatesChecking, checkUpdates]);
+        if (updateCompletedAt === 0 || updateCheck?.status !== 'done') return;
+        setUpdatePick(null);
+      }, [updateCompletedAt, updateCheck?.status]);
 
       // DSH's translator keeps its identity when the language changes; derive localized labels each render.
       const sources = (() => {
@@ -4234,6 +4294,13 @@ window.__ModuleLoader__.load({
         if (ready === undefined) return;
         selectSource(ready.id);
       }, [discover.source, sources, selectSource]);
+
+      useEffect(() => {
+        if (tab !== 'discover') return;
+        if (textOf(discover.source) === '') return;
+        if (discover.status !== 'idle') return;
+        void runDiscover(discover.source, '');
+      }, [tab, discover.source, discover.status, runDiscover]);
 
       // Row memo compares props, so these handlers must keep their identity across renders.
       const toggleInvocation = useCallback((skill, changes) => { void setInvocation(skill, changes); }, [setInvocation]);
@@ -4394,26 +4461,19 @@ window.__ModuleLoader__.load({
                 el('p', { className: 'skd-subtitle' }, t('panel.intro')),
               ),
               el('div', { className: 'skd-headerTools' },
-                tab === 'installed' && updatesSupported && el('div', { className: 'skd-updateWrap', ref: updateWrapRef },
-                  el(Button, {
-                    type: 'button', className: 'skd-updatePill', 'data-tone': updatePillTone === 'busy' ? undefined : updatePillTone,
-                    'aria-haspopup': 'dialog', 'aria-expanded': updatesOpen, 'aria-controls': updatePanelId,
-                    ref: updateTriggerRef,
-                    onClick: () => { if (updatesOpen === true) closeUpdates(); else setUpdatesOpen(true); },
-                    title: t('updates.panelTitle'),
-                  },
-                    el('span', {
-                      className: 'skd-updateDot',
-                      'data-tone': updatePillTone === 'accent' ? 'accent' : updatePillTone === 'error' ? 'error' : 'ok',
-                      'data-busy': updatesChecking ? '' : undefined,
-                      'aria-hidden': true,
-                    }),
-                    updatePillLabel),
-                  updatesOpen === true && el('div', {
-                    className: 'skd-updatePanel', role: 'dialog', 'aria-modal': false,
-                    'aria-label': t('updates.panelTitle'), id: updatePanelId, ref: updatePanelRef, tabIndex: -1,
-                    onKeyDown: (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeUpdates(); } },
-                  }, pickerOpen === true ? updatePickerBody : updateSummaryBody)),
+                updatesSupported && el(Button, {
+                  type: 'button', className: 'skd-updateTrigger', 'data-tone': updateTone,
+                  'aria-haspopup': 'dialog', 'aria-expanded': updatesOpen, ref: updateTriggerRef,
+                  onClick: () => { if (updatesOpen === true) closeUpdates(); else setUpdatesOpen(true); },
+                  title: t('updates.panelTitle'),
+                },
+                  el('span', {
+                    className: 'skd-updateTriggerDot',
+                    'data-tone': updateTone,
+                    'data-busy': updateBusy ? '' : undefined,
+                    'aria-hidden': true,
+                  }),
+                  updatePillLabel),
                 el('span', { className: 'skd-statusPill', 'data-tone': statusTone, role: 'status', title: statusLabel },
                   el('span', {
                     className: 'skd-statusDot',
@@ -4514,6 +4574,7 @@ window.__ModuleLoader__.load({
                 onPreview: setPreviewTarget,
                 frequentRule,
                 pending,
+                writesLocked,
                 filtered: hasFilters,
                 onReset: resetFilters,
                 onDiscover: () => changeTab('discover', true),
@@ -4549,6 +4610,7 @@ window.__ModuleLoader__.load({
                 view: diagnosisView,
                 setView: setDiagnosisView,
                 pending,
+                writesLocked,
                 rowNotes: objectOf(snapshot.rowNotes),
                 onPreview: setPreviewTarget,
                 onCleanup: cleanupDiagnosis,
@@ -4563,6 +4625,22 @@ window.__ModuleLoader__.load({
           ),
         ),
         previewTarget !== null && el(SkillPreview, { target: previewTarget, t, runtimes, onClose: () => setPreviewTarget(null) }),
+        updatesOpen && el(UpdateDialog, {
+          t,
+          view: updateView,
+          check: updateCheck,
+          apply: updateApply,
+          available: updateCandidates,
+          targets: updateTargets,
+          pick: updatePick,
+          checkedAt: updatesCheckedAt,
+          tracked: updateTracked,
+          onCheck: () => { void checkUpdates(); },
+          onApply: (names) => { void applyUpdates(names); },
+          onToggle: toggleUpdate,
+          onToggleAll: toggleAllUpdates,
+          onClose: closeUpdates,
+        }),
       );
     }
 
@@ -4647,6 +4725,7 @@ window.__ModuleLoader__.load({
             updateSkill: runtime.updateSkill,
             checkUpdates: runtime.checkUpdates,
             applyUpdates: runtime.applyUpdates,
+            resetUpdateReceipt: runtime.resetUpdateReceipt,
             installSkill: runtime.installSkill,
             keepSkill: runtime.keepSkill,
             cleanupSkills: runtime.cleanupSkills,

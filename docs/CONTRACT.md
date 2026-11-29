@@ -410,42 +410,41 @@ ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
 - Data: fetch `skill-dashboard/state` on mount and after every mutation; re-fetch on tab
   switch only when older than 5 s. Show an inline error banner with a retry button when a
   request fails — never a blank panel.
-- Update checks are on by default. After the first successful data load, when `state.updates`
-  is missing or `checkedAt` is 0 or older than 6 h and at least one tracked skill exists, the
-  Client runs one automatic check and never repeats it for that mount. The check walks the
-  Host in chunks of 4 (`check-updates`, single-flight) and patches a `updatesChecking` flag
-  plus `{ done, total }` progress; a manual `检查更新` gesture passes `refresh: true`. A failed
-  check stays quiet; an older Host without the action is tolerated.
-- The Installed tab carries update state in the page header, not in a separate banner. A
-  compact pill next to the refresh status reads `可更新 {count}` in the accent tone while
-  `state.updates.available` is non-empty, `已是最新` when the last check found nothing,
-  `检查中断` after a failed walk, and `检查更新` before the first result; a small dot spins
-  while checking and the count stays visible. The pill opens a small anchored popover (not a
-  modal) with `上次检查 {time}`, the available count, `全部更新 ({count})`, a secondary
-  `仅更新常用 ({count})` only when the used subset is smaller, `只看可更新` (sets the status
-  filter to `updatable`), the opt-in `自动更新` switch with `选择 {count}`, `检查更新`, and
-  `稍后` (mutes the accent for the session). Apply is the same sequential loop through the
-  existing `update` path, with per-row progress, one state read, and a succeeded/failed
-  receipt; the loop keeps a 500-name safety bound only to stop runaway input.
-  The auto-update choice lives in `window.localStorage` under
-  `dsh-skill-dashboard:auto-update` as `{ enabled: boolean, names: string[] }`, defaults to
-  off, tolerates a missing or throwing store, and keeps names that are not currently
-  available. `选择` swaps the popover body for a scrollable checkbox list of the available
-  updates with `全选` / `清空` / `完成`, a hint that only checked skills apply, and a save on
-  every change; turning the switch on with nothing checked opens it. After a completed check,
-  with the switch on, the checked names that are available are applied once through the same
-  loop and the receipt reads `已自动更新 {ok} 个技能，{failed} 个失败`; a skill the user did
-  not check is never auto-applied, and nothing auto-applies while a check or a manual update
-  is running. The `调用状态` filter gains `可更新` when the Host supports updates, so the
-  same rows can be isolated in the list; rows whose name is in `available` carry a quiet
-  `可更新` badge. All strings live in the four dictionaries.
+- Updates start only from a user gesture. No mount effect, no background scan, and no
+  auto-apply exist; the page header's flat `检查更新` / `可更新 N` trigger is the only entry and
+  renders beside the sync status on every tab. It opens one modal overlay (an in-page portal,
+  like the preview) that starts nothing by itself. Closing the overlay never cancels a running
+  check or apply: the trigger keeps reporting `检查中 {done}/{total}` /
+  `更新中 {done}/{total}`, and a close after a finished apply only clears the receipt.
+- The check walks the Host in chunks of 4 (`check-updates`, single-flight) over the tracked
+  set (a recorded `installed` block and a resolved `dir`, sorted by code point like the Host),
+  and always sends `refresh: true`: a click means "tell me the truth now". Progress comes from
+  `{ done, total, cursor }`. A chunk the Host cannot answer is retried once at the same cursor
+  after 600 ms; a second failure ends the walk with `status: 'failed'`, the Host code and the
+  partial progress, after one state read. A collapsed chunk total is retried at the same
+  cursor up to two stalls. The walk's own `available` verdicts feed the review list only until
+  a state read lands, so an update that clears a Host record can never leave a stale candidate
+  behind; when that read fails, the walk's verdicts are the fallback.
+- The overlay renders one phase derived from the two run records (checking > applying > result
+  > review > latest > idle). Checking shows a determinate native `<progress>`,
+  `正在检查更新 {done}/{total}`, the current batch of up to four names, and
+  `已发现 N 个可更新`. Review lists every available skill with a checkbox (all selected by
+  default), `N 个文件` per row with the changed paths in its `title`, `全选` / `清空`,
+  `再次检查`, and one primary action: `全部更新 (N)` when all are selected, `更新选中 (N)`
+  otherwise. A failed walk also shows `检查中断，已完成 {done}/{total}，可再次检查` with the
+  code in its `title`; review rows stay usable.
+- Apply is sequential through the existing `update` action: one HTTP call per selected name
+  (with the catalog path when one is known), one state read at the end. Rows read `等待` /
+  `正在更新…` / `已更新` / `更新失败 · <localized code>`, the bar advances per name, and a
+  failure never stops the names after it; a dropped connection marks the rest `offline`
+  without another post. The receipt reads `已更新 {ok} 个技能，{failed} 个失败`, failed rows
+  stay with their code, and `重试失败项 (N)` re-applies exactly those names. The `调用状态`
+  filter keeps `可更新` when the Host supports updates, so the same rows can be isolated in
+  the list. All strings live in the four dictionaries.
 - The Client bounds every request at 10 s except one `check-updates` chunk, which gets 25 s
-  because a cold chunk may pay a repository tree warm plus four per-skill reads. A chunk that
-  still fails restarts the walk once from the first skill with no record, which costs no upstream
-  read for the chunks already answered. If that also fails the bar reads
-  `检查中断，已完成 {done}/{total}，可再次检查` with the Host code in its `title`, and the
-  verdicts already on disk stay visible; `checkedAt` is never written locally, so it stays 0
-  until a walk covers every tracked skill.
+  because a cold chunk may pay a repository tree warm plus four per-skill reads. Checking
+  never writes a skill tree or provenance; an older Host without the action answers
+  `unknown-action`, which the overlay shows as an interrupted check.
 - Installed tab rows: skill name, description (2 lines, ellipsis), badges
   (source label, the detected coding agent, `已调用 N 次`, `只读` when not writable,
   and `仅模型可用` when the author declared `user-invocable: false` while the model path is still
@@ -472,16 +471,22 @@ ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
   count, and hides itself when none was detected. A row badge names the agent when only
   one reads the skill (`仅 {agent}`), counts them when only some do (`{count}/{total} 个
   Agent`), and stays away when they all do.
-- Discover tab: source selector (skills.sh / 腾讯), search input with Enter-to-search, a ranked
-  result list with install button and installed state, plus loading / empty / error states. The
-  list numbers rows in the Host's returned order and carries a 排名 / 技能 / 安装量 column header.
-  Result rows are memoized and receive stable install/preview verbs, so typing a query or a
-  snapshot tick (an update-check chunk, for example) does not re-render them. An empty query is
-  the source's popular listing and reads `{source} · 热门技能` / `{count} 个热门技能`; the Host's
-  `suggestions` note is suppressed for it because the header already says the same thing. Search
-  results keep the existing scope line, result count and note. Below the search form, one
-  direct-install field (从 GitHub 安装) accepts the same reference grammar and posts `install`
-  with no `source`; a repository is not searchable, so it is not a third source in the selector.
+- Discover tab: one quiet leaderboard per source. The tab loads its source's popular listing
+  on first entry (no idle card and no extra click), then renders a `#` / 技能 / 安装量 mono
+  column head over rule-separated rows: a plain rank (foreground and bold for the top three),
+  the heading with an inline repository and version, a one-line description, a compact install
+  count (`4.6M`, `457万`) with the exact figure in its `title`, the update date under it, and
+  one quiet text action. Installed rows read muted `✓ 已安装` and blocked rows muted `不可安装`
+  with the reason in the `title`, never a disabled button. One underlined search line replaces
+  the boxed form and submits through the native form (IME-safe); the source selector is
+  underlined text tabs. A submitted query shows its scope line and result count; an empty
+  query is the popular listing and the Host's `suggestions` note is suppressed for it. A quiet
+  `从 GitHub 安装` disclosure holds the direct-reference field, accepts the same reference
+  grammar as before, and posts `install` with no `source`; a repository is not searchable, so
+  it is not a third source in the selector. Loading paints eight skeleton rows in the same
+  grid; empty, error and unavailable keep the shared state block. Rows are memoized with
+  stable install/preview verbs, typing or a snapshot tick does not re-render them, and the
+  compact number formatter is cached per language.
 - Usage tab: summary cards (总调用, 活跃技能, 今日调用), a 14-day bar chart, and the recent
   activity list. The chart is plain divs sized from the data — no chart library.
 - The skill preview is one in-page overlay, never a native `<dialog>` or top layer: `createPortal`
@@ -490,7 +495,7 @@ ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
   `.skd-page.skd-previewDialog` panel with `role="dialog"`, `aria-modal="true"` and
   `aria-labelledby`. Nothing in the host page turns inert. Focus moves to the close button when it
   opens, Tab and Shift+Tab stay inside the panel, `Escape` or a backdrop click closes it, focus
-  returns to the triggering row, and a tab switch closes it. The Electron renderer fails to paint a
+  returns to the triggering row, and a tab switch closes it. The same shell (portal, backdrop, focus trap, Escape, focus return) hosts the update overlay through one shared component. The Electron renderer fails to paint a
   top-layer dialog with a blurred backdrop, which is why the overlay is drawn in the page's layer.
 - Every visible string comes from the locale dictionaries. Use only `--dsw-alias-*` theme
   tokens for colors, borders, surfaces, text and focus rings; no literal colors, no
