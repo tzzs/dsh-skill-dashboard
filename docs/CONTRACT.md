@@ -22,7 +22,7 @@ Bundle root: `E:\workspaces\dsh-skills-dashboard\skill-dashboard\`
 | `icon.svg` | **ui-builder** | original artwork, 64×64 viewBox, ≤256 KiB |
 | `docs/*` | researchers / Lead | not shipped |
 
-Package name: `@local/dsh-skill-dashboard`. Client factory id must equal the package name.
+Package name: `@tanzz/dsh-skill-dashboard`. Client factory id must equal the package name.
 
 ## 2. Runtime environment facts (verified)
 

@@ -20,11 +20,23 @@ assert.equal(manifest['skill-dashboard'], pkg.version, 'release manifest must ma
 assert.equal(lock.version, pkg.version, 'lockfile version must match package version');
 assert.equal(lock.packages[''].version, pkg.version, 'lockfile root must match package version');
 assert.equal(lock.name, pkg.name);
-assert.equal(pkg.private, true, 'this flow packages GitHub assets, not a public npm package');
+// The plugin is published to the public registry, so the scope must be installable
+// and the bundle must not be marked private.
+assert.equal(pkg.private, undefined, 'a published package must not be private');
+assert.equal(pkg.publishConfig?.access, 'public', 'the package must publish with public access');
+assert.equal(pkg.publishConfig?.registry, 'https://registry.npmjs.org/', 'publishing must target the public registry');
+assert.match(pkg.name, /^@[a-z0-9-]+\/dsh-skill-dashboard$/, 'the package must live under the maintainer scope');
 assert.equal(pkg.license, 'MIT', 'the package must declare the repository license');
 for (const path of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/zh.json', 'locale/en.json', 'LICENSE', 'README.md', 'README.zh.md']) {
   await access(new URL('skill-dashboard/' + path, root));
 }
+// The client factory id and the Host patch row must match the published name,
+// otherwise the bundle loads under one id and resolves under another.
+const clientSource = await readFile(new URL('skill-dashboard/client.js', root), 'utf8');
+assert.match(clientSource, new RegExp(`id: '${pkg.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`),
+  'the client factory id must equal the package name');
+const patch = await readFile(new URL('skill-dashboard/cordis.patch.yml', root), 'utf8');
+assert.ok(patch.includes(`name: '${pkg.name}'`), 'the Host patch row must reference the package name');
 // The repository is public: both language entry points and the license must resolve.
 for (const path of ['LICENSE', 'README.md', 'README.zh.md']) await access(new URL(path, root));
 const license = await readFile(new URL('LICENSE', root), 'utf8');

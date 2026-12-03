@@ -57,20 +57,25 @@
 
 ## 安装
 
-每个 Release 都附带打包好的插件（`local-dsh-skill-dashboard-<version>.tgz`）和
-`SHA256SUMS`。解压到 profile 的模块目录后重启 DSH：
+插件发布在公共 npm 源上，装的时候不用手动下载压缩包，直接装进 profile 的模块目录：
+
+```sh
+npm install --prefix "<profile>" @tanzz/dsh-skill-dashboard
+```
+
+每个 Release 也附带同一份 tarball 和 `SHA256SUMS`，供离线安装：
 
 ```sh
 sha256sum --check SHA256SUMS
-tar -xzf local-dsh-skill-dashboard-<version>.tgz --strip-components=1 \
-  -C "<profile>/node_modules/@local/dsh-skill-dashboard"
+tar -xzf tanzz-dsh-skill-dashboard-<version>.tgz --strip-components=1 \
+  -C "<profile>/node_modules/@tanzz/dsh-skill-dashboard"
 ```
 
 插件包内含 `cordis.patch.yml`，会插入 `skill-dashboard` 这个 Host 条目
-（`@local/dsh-skill-dashboard`）。Host 代码改动需要重启 DSH；面板本身随页面刷新生效。
+（`@tanzz/dsh-skill-dashboard`）。Host 代码改动需要重启 DSH；面板本身随页面刷新生效。
 
-包在 `package.json` 中标记为 `private`，不会发布到 npm：发版产物是 GitHub Release 附件，
-而不是软件源条目。
+改 scope 之前发布的版本注册的 Host 条目是 `@local/dsh-skill-dashboard`。升级后记得删掉那个
+目录，否则 profile 会同时加载新旧两份 bundle。
 
 ## 开发与测试
 

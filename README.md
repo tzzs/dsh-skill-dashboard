@@ -57,22 +57,28 @@ A DeepSeek Harness (DSH) plugin that puts every agent skill in one place. It app
 
 ## Install
 
-Releases attach the packaged plugin (`local-dsh-skill-dashboard-<version>.tgz`) and a
-`SHA256SUMS` file. Unpack it so the package lands in the profile's module directory, then
-restart DSH:
+The plugin is published to the public npm registry, so a release is installable without
+downloading an archive by hand. Install it into the profile's module directory:
+
+```sh
+npm install --prefix "<profile>" @tanzz/dsh-skill-dashboard
+```
+
+Releases also attach the same tarball and a `SHA256SUMS` file for offline installs:
 
 ```sh
 sha256sum --check SHA256SUMS
-tar -xzf local-dsh-skill-dashboard-<version>.tgz --strip-components=1 \
-  -C "<profile>/node_modules/@local/dsh-skill-dashboard"
+tar -xzf tanzz-dsh-skill-dashboard-<version>.tgz --strip-components=1 \
+  -C "<profile>/node_modules/@tanzz/dsh-skill-dashboard"
 ```
 
 The bundle carries `cordis.patch.yml`, which adds the `skill-dashboard` Host row
-(`@local/dsh-skill-dashboard`). Restarting DSH is required for Host code; the panel itself
+(`@tanzz/dsh-skill-dashboard`). Restarting DSH is required for Host code; the panel itself
 reloads with the page.
 
-The package is marked `private` and is not published to npm: a release is a GitHub asset,
-not a registry entry.
+Versions published before the scope rename registered the Host row as
+`@local/dsh-skill-dashboard`. Remove that directory after upgrading, or the profile keeps
+loading the old bundle alongside the new one.
 
 ## Development
 
