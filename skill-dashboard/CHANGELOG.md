@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/tzzs/dsh-skill-dashboard/compare/v2.0.0...v2.0.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **host:** flush installed.json before answering, and poll it in tests ([#36](https://github.com/tzzs/dsh-skill-dashboard/issues/36)) ([1c4caad](https://github.com/tzzs/dsh-skill-dashboard/commit/1c4caadd7ef23f5f4bac9d1051d069edbe71663d))
+
 ## [2.0.0](https://github.com/tzzs/dsh-skill-dashboard/compare/v1.8.0...v2.0.0) (2026-12-03)
 
 
