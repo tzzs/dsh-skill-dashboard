@@ -37,6 +37,28 @@ function check(name, body) {
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+/**
+ * Wait out the debounced store writers without guessing at a delay.
+ *
+ * The Host writes `installed.json` off a timer, so a fixed sleep either flakes
+ * on a slow Windows runner or makes a fast one wait for nothing. Polling the
+ * file the assertion is about turns that into a bound on the outcome instead.
+ */
+async function waitForFile(path, predicate, { timeout = 5000 } = {}) {
+  const deadline = Date.now() + timeout
+  let last
+  while (Date.now() < deadline) {
+    try {
+      const parsed = JSON.parse(await readFile(path, 'utf8'))
+      last = parsed
+      if (predicate(parsed)) return parsed
+    } catch (error) {
+      last = error
+    }
+    await sleep(25)
+  }
+  throw new Error(`${path} did not settle in ${timeout}ms: ${String(last)}`)
+}
 
 /** One request double that is an async iterable like an IncomingMessage. */
 function mockRequest({ method = 'GET', headers = {}, body = '' }) {
@@ -1759,8 +1781,7 @@ await check('a one-time bind records the local name, directory, and pin', async 
     assert.equal(updated.body.changed, true, 'the remote bytes replaced the local file')
     assert.equal(updated.body.path, localDir)
     assert.equal(await readFile(join(localDir, 'SKILL.md'), 'utf8'), notesSkill)
-    await sleep(900)
-    const record = JSON.parse(await readFile(installedStoreFile, 'utf8')).skills.notes
+    const record = (await waitForFile(installedStoreFile, (state) => state.skills?.notes !== undefined)).skills.notes
     assert.equal(record.source, 'skills-sh')
     assert.equal(record.ref, 'anthropics/skills#skills/notes')
     assert.equal(record.commit, network.sha)
@@ -1795,7 +1816,7 @@ await check('a bind whose source declares another name writes nothing', async ()
     assert.match(updated.body.message, /notes/)
     assert.equal(await readFile(join(localDir, 'SKILL.md'), 'utf8'), local, 'the local file is untouched')
     assert.equal(existsSync(join(localDir, '.skill-source.json')), false, 'no provenance is written')
-    await sleep(900)
+    await waitForFile(installedStoreFile, () => true)
     assert.equal(JSON.parse(await readFile(installedStoreFile, 'utf8')).skills['mismatch-local'], undefined)
     assert.deepEqual(await readdir(join(githubHome, 'skill-dashboard', 'staging')).catch(() => []), [])
   } finally {
@@ -1883,8 +1904,7 @@ await check('an old record without a commit updates and gains a pin', async () =
     assert.equal(updated.body.changed, true)
     assert.equal(updated.body.path, legacyDir)
     assert.equal(await readFile(join(legacyDir, 'SKILL.md'), 'utf8'), legacySkill)
-    await sleep(900)
-    const record = JSON.parse(await readFile(installedStoreFile, 'utf8')).skills.legacy
+    const record = (await waitForFile(installedStoreFile, (state) => state.skills?.legacy !== undefined)).skills.legacy
     assert.equal(record.ref, 'anthropics/skills', 'the stored reference is kept as it was')
     assert.equal(record.commit, network.sha, 'the update pinned the commit it read')
     assert.equal(record.path, legacyDir)
@@ -2667,8 +2687,8 @@ await check('update without a stored ref falls back to the lock entry and record
     const sidecar = JSON.parse(await readFile(join(lockSkills, 'lock-nested', '.skill-source.json'), 'utf8'))
     assert.equal(sidecar.ref, 'acme/lock#skills/lock-nested')
     assert.equal(sidecar.commit, SHA_ONE)
-    await sleep(900)
-    const record = JSON.parse(await readFile(join(lockHome, 'skill-dashboard', 'installed.json'), 'utf8')).skills['lock-nested']
+    const lockInstalled = join(lockHome, 'skill-dashboard', 'installed.json')
+    const record = (await waitForFile(lockInstalled, (state) => state.skills?.['lock-nested'] !== undefined)).skills['lock-nested']
     assert.equal(record.ref, 'acme/lock#skills/lock-nested')
     assert.equal(record.path, join(lockSkills, 'lock-nested'))
     const updates = JSON.parse(await readFile(join(lockHome, 'skill-dashboard', 'updates.json'), 'utf8')).skills['lock-nested']
@@ -2692,8 +2712,8 @@ await check('update follows a well-known lock entry through its archive and reco
     })
     assert.equal(typeof sidecar.installedAt, 'number')
     assert.deepEqual(network.calls, [LARK_URL], 'an update reads the archive and nothing else')
-    await sleep(900)
-    const record = JSON.parse(await readFile(join(lockHome, 'skill-dashboard', 'installed.json'), 'utf8')).skills['lark-doc']
+    const lockInstalled = join(lockHome, 'skill-dashboard', 'installed.json')
+    const record = (await waitForFile(lockInstalled, (state) => state.skills?.['lark-doc'] !== undefined)).skills['lark-doc']
     assert.equal(record.ref, LARK_URL)
     assert.equal(record.source, 'well-known')
     const again = await lockAct({ action: 'check-updates', limit: 8, refresh: true })
