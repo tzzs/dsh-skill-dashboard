@@ -5031,13 +5031,20 @@ export function apply(ctx) {
     return { status: 200, body: { ok: true, generatedAt: state.generatedAt } }
   }
 
-  /** Persist one provenance record in `installed.json` (`<skill-name>` → record). */
+  /**
+   * Persist one provenance record in `installed.json` (`<skill-name>` → record).
+   *
+   * The flush is awaited, not just scheduled: callers answer 200 on the
+   * strength of this record, so a reader that arrives right after the response
+   * must find it in the file rather than in a debounce window.
+   */
   const recordProvenance = async (record) => {
     try {
       const state = await installedStore.load()
       if (!isRecord(state.skills)) state.skills = {}
       state.skills[record.name] = record
       installedStore.schedule()
+      await installedStore.flush()
     } catch (error) {
       log.warn(`skill-dashboard: provenance recording failed: ${errorMessage(error)}`)
     }
