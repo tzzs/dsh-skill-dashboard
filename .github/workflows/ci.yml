@@ -71,4 +71,7 @@ jobs:
       issues: write
       pull-requests: write
       actions: write
+      # The reusable workflow publishes through npm trusted publishing (OIDC),
+      # and a called workflow can never exceed its caller's permissions.
+      id-token: write
     uses: ./.github/workflows/release-please.yml

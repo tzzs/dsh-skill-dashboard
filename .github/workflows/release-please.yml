@@ -8,6 +8,8 @@ permissions:
   issues: write
   pull-requests: write
   actions: write
+  # The publish job authenticates with npm trusted publishing (OIDC).
+  id-token: write
 
 concurrency:
   group: release-please-${{ github.repository }}
