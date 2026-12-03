@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/tzzs/dsh-skill-dashboard/compare/v1.8.0...v2.0.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* the Host row id changed from @local/dsh-skill-dashboard to @tanzz/dsh-skill-dashboard, so an existing profile must remove the old directory after upgrading.
+
+### Features
+
+* publish the plugin to npm under [@tanzz](https://github.com/tanzz) ([#34](https://github.com/tzzs/dsh-skill-dashboard/issues/34)) ([ad7a195](https://github.com/tzzs/dsh-skill-dashboard/commit/ad7a1956e1c8c45771e3c59b32567d3f247bce33))
+
 ## [1.8.0](https://github.com/tzzs/dsh-skill-dashboard/compare/v1.7.2...v1.8.0) (2026-11-29)
 
 
