@@ -1,0 +1,82 @@
+name: Publish npm package
+
+on:
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to publish
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the released tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+      # Deliberately no `registry-url`. That input writes an `.npmrc` holding
+      # `${NODE_AUTH_TOKEN}`, and with no token secret that would leave npm
+      # trying to expand an undefined variable. Trusted publishing authenticates
+      # over OIDC instead, and npm already defaults to registry.npmjs.org.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install from lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: skill-dashboard
+      - name: Syntax and offline regression tests
+        run: npm run ci
+        working-directory: skill-dashboard
+      - name: Release metadata
+        run: node scripts/check-release.mjs
+      - name: Verify the tag matches package.json
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        shell: bash
+        run: |
+          version="$(node -p "require('./skill-dashboard/package.json').version")"
+          if [[ "v$version" != "$TAG" ]]; then
+            echo "::error::package.json is $version but the release tag is $TAG."
+            exit 1
+          fi
+          echo "Publishing $(node -p "require('./skill-dashboard/package.json').name")@$version from tag $TAG"
+      - name: Skip an already published version
+        id: published
+        shell: bash
+        run: |
+          name="$(node -p "require('./skill-dashboard/package.json').name")"
+          version="$(node -p "require('./skill-dashboard/package.json').version")"
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "already=true" >> "$GITHUB_OUTPUT"
+            echo "$name@$version is already on npm; nothing to publish."
+          else
+            echo "already=false" >> "$GITHUB_OUTPUT"
+          fi
+      # No token and no --provenance flag: trusted publishing authenticates by
+      # OIDC and npm attaches provenance automatically for a public package from
+      # a public repository. The trusted publisher is registered on npm for
+      # exactly this file — renaming it breaks publishing.
+      - name: Publish
+        if: steps.published.outputs.already != 'true'
+        run: npm publish --access public
+        working-directory: skill-dashboard

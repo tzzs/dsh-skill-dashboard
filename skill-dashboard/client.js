@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-skill-dashboard',
+  id: '@tanzz/dsh-skill-dashboard',
   factory(require) {
     const React = require('react');
     const { createPortal } = require('react-dom');
@@ -29,7 +29,7 @@ window.__ModuleLoader__.load({
     }
 
     // ---------------------------------------------------------------- constants
-    const PACKAGE_ID = '@local/dsh-skill-dashboard';
+    const PACKAGE_ID = '@tanzz/dsh-skill-dashboard';
     const NS = 'skill-dashboard';
     const ROUTE_STATE = 'skill-dashboard/state';
     const ROUTE_ACTION = 'skill-dashboard/action';

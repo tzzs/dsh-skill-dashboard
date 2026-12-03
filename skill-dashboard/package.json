@@ -1,7 +1,6 @@
 {
-  "name": "@local/dsh-skill-dashboard",
+  "name": "@tanzz/dsh-skill-dashboard",
   "version": "1.8.0",
-  "private": true,
   "type": "module",
   "scripts": {
     "check": "node --check index.js && node --check client.js",
@@ -42,9 +41,12 @@
     "icon.svg",
     "README.md",
     "README.zh.md",
-    "LICENSE",
-    "test/*.mjs"
+    "LICENSE"
   ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "engines": {
     "node": ">=20"
   },

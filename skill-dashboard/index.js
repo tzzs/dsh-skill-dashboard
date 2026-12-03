@@ -10,7 +10,7 @@
  *
  * Contract: `docs/CONTRACT.md` §3 (transport), §4 (HTTP API), §5 (behaviour).
  *
- * @module @local/dsh-skill-dashboard
+ * @module @tanzz/dsh-skill-dashboard
  */
 
 import { constants as fsConstants } from 'node:fs'
