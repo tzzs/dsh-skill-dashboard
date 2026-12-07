@@ -39,7 +39,7 @@ jobs:
       - name: Create or update release PR and GitHub release
         if: steps.head.outputs.current == 'true'
         id: release
-        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           token: ${{ github.token }}
           config-file: release-please-config.json
@@ -63,7 +63,7 @@ jobs:
           persist-credentials: false
       - name: Set up Node for release packaging
         if: steps.release.outputs['skill-dashboard--release_created'] == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Verify and package the released plugin
