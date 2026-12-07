@@ -64,7 +64,7 @@
 - 已安装列表每帧只渲染 15 行，未完成时标记 `aria-busy`，行组件做了 memo 缓存，技能很多时也不会一次性阻塞主线程；搜索输入框即时响应，过滤结果使用延迟值渲染。
 - 诊断队列一次挂载、逐行 memo，离屏行用 `content-visibility` 跳过布局与绘制；行回调保持稳定，后台状态刷新不会给每行换新 props，滚动不写 React 状态。
 - 发现结果行使用 memo，安装与预览回调保持稳定；空查询的热门列表单独标注，输入关键词或后台快照刷新不会重渲染这些行。
-- 全部 30 个 Host 错误码均已在 `locale/en.json` 和 `locale/zh.json` 中本地化，用户界面文案不含内部 Host 术语。
+- 错误提示文案在 `locale/en.json` 和 `locale/zh.json` 中本地化，用户界面文案不含内部 Host 术语。
 
 ## “模型自动调用”是怎么实现的
 
@@ -138,7 +138,7 @@ Host 环境里已有 `GITHUB_TOKEN` / `GH_TOKEN` 时会带上。
 |:--|:--|
 | `index.js` | Host：`StateCache` SWR 生命周期、并行目录与 Agent 扫描、用量存储、两个源适配、四个精确 HTTP 路由 |
 | `client.js` | Client：侧栏图标、面板、页签、骨架屏加载、预览弹层、单层 DSH 原生样式（无构建步骤、无 JSX） |
-| `locale/*.json` | 插件页显示的 `meta.title` / `meta.description`、界面字典与 30 个本地化错误码 |
+| `locale/*.json` | 插件页显示的 `meta.title` / `meta.description`、界面字典与本地化错误提示 |
 | `icon.svg` | 原创图标：36×36 透明底，由宿主底板承载，浅色与深色主题下均与其它插件一致 |
 | `cordis.patch.yml` | 插入 `skill-dashboard` 的 Host 行 |
 | `test/*.mjs` | 客户端、辅助函数、路由、预览、统计周期、诊断断言脚本及手动实测脚本 |

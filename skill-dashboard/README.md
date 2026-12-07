@@ -120,7 +120,7 @@ then reloading the page.
   props, and scrolling never writes React state.
   Discover result rows are memoized with stable install and preview verbs; typing a query or a
   snapshot tick does not re-render them. An empty-query popular listing is labeled separately.
-- All 30 Host error codes are localized in `locale/en.json` and `locale/zh.json`, and
+- Localized error messages live in `locale/en.json` and `locale/zh.json`, and
   user-facing copy avoids internal Host terminology.
 
 ## How the model switch works
@@ -212,7 +212,7 @@ request. `GITHUB_TOKEN` / `GH_TOKEN` is sent when the Host environment already h
 |:--|:--|
 | `index.js` | Host half: `StateCache` SWR lifecycle, parallel catalog/runtime reads, frontmatter edits, usage store, registry adapters, four exact HTTP routes |
 | `client.js` | Client half: rail icon, panel, tabs, skeleton loaders, preview overlay, single-pass DSH-native styles (no build step, no JSX) |
-| `locale/*.json` | `meta.title` / `meta.description` for the Plugins page, UI dictionaries, and all 25 localized error codes |
+| `locale/*.json` | `meta.title` / `meta.description` for the Plugins page, UI dictionaries, and localized error messages |
 | `icon.svg` | Original artwork: transparent 36×36, drawn onto the host's tile so light and dark themes both match |
 | `cordis.patch.yml` | Inserts the `skill-dashboard` Host row |
 | `test/*.mjs` | Offline helper, route and preview assertions; `real-skills` is a manual sweep |

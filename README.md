@@ -48,7 +48,7 @@ A DeepSeek Harness (DSH) plugin that puts every agent skill in one place. It app
 
 - Uses single-pass CSS bound directly to DSH `--dsw-*` and `--ds-*` tokens across both the page and the preview overlay.
 - Renders the full page shell with DSH-native skeleton cards and rows on initial load, and keeps loaded data visible with an inline retry banner if a background refresh fails.
-- Localizes all UI copy and all 25 service error codes in English and Chinese, with keyboard access across every control.
+- Localizes all UI copy and all service error codes in English and Chinese, with keyboard access across every control.
 
 ## Requirements
 
@@ -96,11 +96,7 @@ excluded from CI because it needs a real DSH installation and live registries.
 
 | Document | Contents |
 |:--|:--|
-| [docs/CONTRACT.md](docs/CONTRACT.md) | Host/client contract: routes, state shape, path guards |
-| [docs/UI-INTEGRATION.md](docs/UI-INTEGRATION.md) | Visual system, preview window and DSH language/theme integration |
-| [docs/UI-DESIGN.md](docs/UI-DESIGN.md) | Layout, density and accessibility decisions |
-| [docs/registries.md](docs/registries.md) | Verified registry and skill-root research |
-| [docs/skills-internals.md](docs/skills-internals.md) | How DSH resolves skills |
+| [docs/CONTRACT.md](docs/CONTRACT.md) | Design decisions and the judgement calls that code cannot express |
 | [skill-dashboard/README.md](skill-dashboard/README.md) | Plugin manual (English) |
 | [skill-dashboard/README.zh.md](skill-dashboard/README.zh.md) | 插件使用说明（中文） |
 
@@ -114,6 +110,7 @@ excluded from CI because it needs a real DSH installation and live registries.
 | `skill-dashboard/test/*.mjs` | Offline regression suites and the manual live sweep |
 | `.github/workflows/` | CI and release automation |
 | `scripts/check-release.mjs` | Release metadata consistency check |
+| `scripts/check-contracts.mjs` | Verifies the documented contract against the shipped source (routes, actions, error codes, thresholds, CSS tokens, README claims) |
 
 ## CI and releases
 
