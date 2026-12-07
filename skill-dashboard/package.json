@@ -6,7 +6,8 @@
     "check": "node --check index.js && node --check client.js",
     "test": "node --test test/client.test.mjs test/helpers.test.mjs test/ref.test.mjs test/apply.test.mjs test/preview.test.mjs test/usage-periods.test.mjs test/diagnosis.test.mjs test/well-known.test.mjs",
     "test:live": "node test/real-skills.test.mjs",
-    "ci": "npm run check && npm test"
+    "contracts": "node ../scripts/check-contracts.mjs",
+    "ci": "npm run check && npm test && npm run contracts"
   },
   "description": "Skills Manager for DeepSeek Harness: manage local agent skills, model auto-invoke, and recoverable deletion, discover community skills, inspect usage trends, and diagnose unused skills.",
   "license": "MIT",
