@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_tag:
+        description: Release tag to publish to npm (leave empty for a normal CI run)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -61,6 +66,21 @@ jobs:
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum --check
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
+
+  # npm's trusted publisher is registered for this file, and GitHub puts the
+  # top-level workflow in the OIDC `workflow_ref` claim, so every publish entry
+  # point must live here. Running publish.yml directly would authenticate as
+  # publish.yml and fail with ENEEDAUTH ("package not found").
+  publish:
+    name: Publish ${{ inputs.publish_tag }}
+    needs: [checks, workflows]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_tag != ''
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      tag: ${{ inputs.publish_tag }}
 
   release:
     name: Release please

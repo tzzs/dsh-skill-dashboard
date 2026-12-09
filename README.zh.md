@@ -48,7 +48,7 @@
 
 - 使用单层 DSH 原生 CSS，页面与预览浮层直接绑定 `--dsw-*` / `--ds-*` 令牌。
 - 首屏先呈现完整页壳与 DSH 原生骨架屏；后台刷新失败时保留已加载内容并显示内联重试横幅。
-- 完成中英双语界面与全部 25 个服务错误码的本地化，所有控件均支持键盘操作。
+- 完成中英双语界面与全部服务错误码的本地化，所有控件均支持键盘操作。
 
 ## 环境要求
 
@@ -91,11 +91,7 @@ npm run test:live --prefix skill-dashboard   # 手动集成检查：真实技能
 
 | 文档 | 内容 |
 |:--|:--|
-| [docs/CONTRACT.md](docs/CONTRACT.md) | Host/Client 接口约定：路由、状态结构、路径防护 |
-| [docs/UI-INTEGRATION.md](docs/UI-INTEGRATION.md) | 视觉体系、预览窗口与 DSH 语言/主题集成 |
-| [docs/UI-DESIGN.md](docs/UI-DESIGN.md) | 布局、密度与可访问性决策 |
-| [docs/registries.md](docs/registries.md) | 技能源与技能根的实测记录 |
-| [docs/skills-internals.md](docs/skills-internals.md) | DSH 如何解析 skill |
+| [docs/CONTRACT.md](docs/CONTRACT.md) | 设计判断与代码无法自述的取舍 |
 | [skill-dashboard/README.zh.md](skill-dashboard/README.zh.md) | 插件使用说明（中文） |
 | [skill-dashboard/README.md](skill-dashboard/README.md) | 插件说明（English） |
 
@@ -105,10 +101,11 @@ npm run test:live --prefix skill-dashboard   # 手动集成检查：真实技能
 |:--|:--|
 | `skill-dashboard/index.js` | Host 半：`StateCache` SWR 生命周期、并行目录与 Agent 扫描、frontmatter 编辑、用量存储、技能源、四个 HTTP 路由 |
 | `skill-dashboard/client.js` | Client 半：面板、页签、骨架屏加载、预览弹层与单层 DSH 原生样式（无构建、无 JSX） |
-| `skill-dashboard/locale/*.json` | 双语界面词典、25 个本地化错误码与插件页元数据 |
+| `skill-dashboard/locale/*.json` | 双语界面词典、本地化错误提示与插件页元数据 |
 | `skill-dashboard/test/*.mjs` | 离线回归测试与手动实测脚本 |
 | `.github/workflows/` | CI 与发布流程 |
 | `scripts/check-release.mjs` | 发布元数据一致性检查 |
+| `scripts/check-contracts.mjs` | 对照源码校验文档中的契约（路由、动作、错误码、阈值、CSS 令牌、README 声明） |
 
 ## CI 与发布
 

@@ -434,6 +434,12 @@ test('the installation keeps one invocation switch and never writes user-invocab
   assert.equal(source.includes('userInvocable: next'), false, 'the retired /name switch cannot come back');
 });
 
+test('the installed list shows no per-row call count column', () => {
+  assert.equal(source.includes('skill.callsLabel'), false, 'the calls column label is gone');
+  assert.equal(source.includes('skd-metric'), false, 'the metric cell is gone');
+  assert.match(source, /\.skd-row\{[^}]*grid-template-columns:minmax\(0,1fr\) 10\.5rem 2\.25rem/, 'rows keep identity, switch, and menu tracks');
+});
+
 const updateCheckOf = (runtime) => runtime.store.getSnapshot().updateCheck;
 const updateApplyOf = (runtime) => runtime.store.getSnapshot().updateApply;
 const updateCheckShape = (record) => record === null ? null : {
@@ -1076,4 +1082,15 @@ test('a kept row in the tally offers unkeep rather than keep', () => {
   assert.equal(tally.keep[0].keep, false);
   assert.deepEqual(Array.from(diagnosisTally(diagnosisRows(diagnosis, { bucket: 'active' }), ['code-review']).keep), [],
     'a row the Host marked cannot be kept is not a target');
+});
+
+test('discover source tabs keep a text-only hover, with no boxed background', () => {
+  // The generic segmented hover paints --skd-hover; with the discover tabs' zero
+  // horizontal padding that reads as a grey slab hugging the label. The underline
+  // appearance must cancel it inside the hover-capable media block.
+  const hoverBlock = source.slice(source.indexOf('@media (hover:hover){'));
+  const rule = '.skd-discover .skd-segment:not(:disabled):not([data-active]):hover{background:none}';
+  assert.ok(hoverBlock.includes(rule), 'the discover hover override lives in the hover media block');
+  assert.ok(source.indexOf(rule) > source.indexOf('.skd-segment:not(:disabled):not([data-active]):hover'),
+    'the override follows the generic hover rule it cancels');
 });

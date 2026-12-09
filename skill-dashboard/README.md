@@ -10,7 +10,7 @@ It appears as **Skills Manager / 技能管理** in the Plugins page, adds a **Sk
 
 - Scans preset catalogs in parallel (`agentPresets` and `skills.list({ scope })`), so a skill visible to one or many presets appears once, with an installed count badge on the tab.
 - Detects coding agents that read skill directories (Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Amp, Cline, Droid, Kilo Code, Kimi Code CLI, Pi, Warp, Zed, and fx) from their own skill roots, and labels each row with the agents that read it. The table mirrors the `skills` CLI registry (`vercel-labs/skills/src/agents.ts`). Canonical `.agents/skills` roots count for every agent that reads them, flat `.md` skills inside non-universal runtimes' own roots are recognized, and DSH sees every catalog skill.
-- Shows source (`user-agents`, `user-dsh`, `project-*`, `custom`, `bundled`), call count, and a `Read-only` (`只读`) badge for skills inside the DSH installation (bundled skills and `app.asar` entries), which the plugin refuses to modify.
+- Shows source (`user-agents`, `user-dsh`, `project-*`, `custom`, `bundled`) and a `Read-only` (`只读`) badge for skills inside the DSH installation (bundled skills and `app.asar` entries), which the plugin refuses to modify.
 - Provides one switch per row (**Auto-invoke / 自动调用**) with a hover hint, a read-only
   **Model-only / 仅模型可用** badge when an author declared `user-invocable: false`, and row
   actions for update, delete, and path. A skill whose author closed both paths reads
@@ -120,7 +120,7 @@ then reloading the page.
   props, and scrolling never writes React state.
   Discover result rows are memoized with stable install and preview verbs; typing a query or a
   snapshot tick does not re-render them. An empty-query popular listing is labeled separately.
-- All 30 Host error codes are localized in `locale/en.json` and `locale/zh.json`, and
+- Localized error messages live in `locale/en.json` and `locale/zh.json`, and
   user-facing copy avoids internal Host terminology.
 
 ## How the model switch works
@@ -212,7 +212,7 @@ request. `GITHUB_TOKEN` / `GH_TOKEN` is sent when the Host environment already h
 |:--|:--|
 | `index.js` | Host half: `StateCache` SWR lifecycle, parallel catalog/runtime reads, frontmatter edits, usage store, registry adapters, four exact HTTP routes |
 | `client.js` | Client half: rail icon, panel, tabs, skeleton loaders, preview overlay, single-pass DSH-native styles (no build step, no JSX) |
-| `locale/*.json` | `meta.title` / `meta.description` for the Plugins page, UI dictionaries, and all 25 localized error codes |
+| `locale/*.json` | `meta.title` / `meta.description` for the Plugins page, UI dictionaries, and localized error messages |
 | `icon.svg` | Original artwork: transparent 36×36, drawn onto the host's tile so light and dark themes both match |
 | `cordis.patch.yml` | Inserts the `skill-dashboard` Host row |
 | `test/*.mjs` | Offline helper, route and preview assertions; `real-skills` is a manual sweep |
