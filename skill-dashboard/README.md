@@ -10,7 +10,7 @@ It appears as **Skills Manager / 技能管理** in the Plugins page, adds a **Sk
 
 - Scans preset catalogs in parallel (`agentPresets` and `skills.list({ scope })`), so a skill visible to one or many presets appears once, with an installed count badge on the tab.
 - Detects coding agents that read skill directories (Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Amp, Cline, Droid, Kilo Code, Kimi Code CLI, Pi, Warp, Zed, and fx) from their own skill roots, and labels each row with the agents that read it. The table mirrors the `skills` CLI registry (`vercel-labs/skills/src/agents.ts`). Canonical `.agents/skills` roots count for every agent that reads them, flat `.md` skills inside non-universal runtimes' own roots are recognized, and DSH sees every catalog skill.
-- Shows source (`user-agents`, `user-dsh`, `project-*`, `custom`, `bundled`), call count, and a `Read-only` (`只读`) badge for skills inside the DSH installation (bundled skills and `app.asar` entries), which the plugin refuses to modify.
+- Shows source (`user-agents`, `user-dsh`, `project-*`, `custom`, `bundled`) and a `Read-only` (`只读`) badge for skills inside the DSH installation (bundled skills and `app.asar` entries), which the plugin refuses to modify.
 - Provides one switch per row (**Auto-invoke / 自动调用**) with a hover hint, a read-only
   **Model-only / 仅模型可用** badge when an author declared `user-invocable: false`, and row
   actions for update, delete, and path. A skill whose author closed both paths reads

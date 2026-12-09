@@ -170,8 +170,6 @@ window.__ModuleLoader__.load({
       'updates.rowFailed': '更新失败 · {reason}',
       'skill.runtimesOne': '仅 {agent}',
       'skill.runtimesSome': '{count}/{total} 个 Agent',
-      'skill.callsLabel': '调用',
-      'skill.usageTitle': '共 {count} 次 · 自动 {model} · 手动 {user}',
       'skill.readonly': '只读',
       'skill.frequent': '高频',
       'skill.updatable': '可更新',
@@ -194,7 +192,6 @@ window.__ModuleLoader__.load({
       'skill.loading': '正在加载技能…',
       'skill.removeConfirm': '删除「{name}」？技能及其镜像会从所有关联 Agent 的目录中移除，安装记录同时清理；可从回收站恢复。',
       'skill.removeConfirmAction': '确认删除',
-      'skill.busy': '正在保存…',
       'skill.bind.inputAria': '来源引用',
       'skill.bind.placeholder': '技能名、owner/repo 或 GitHub 链接',
       'skill.bind.hint': '关联后可从该来源更新；更新会用来源内容替换本地技能目录。',
@@ -507,8 +504,6 @@ window.__ModuleLoader__.load({
       'updates.rowFailed': 'Update failed · {reason}',
       'skill.runtimesOne': '{agent} only',
       'skill.runtimesSome': '{count}/{total} agents',
-      'skill.callsLabel': 'Calls',
-      'skill.usageTitle': '{count} calls · {model} auto · {user} manual',
       'skill.readonly': 'Read-only',
       'skill.frequent': 'Frequent',
       'skill.updatable': 'Update available',
@@ -531,7 +526,6 @@ window.__ModuleLoader__.load({
       'skill.loading': 'Loading skills…',
       'skill.removeConfirm': 'Delete “{name}”? The skill and its mirrors will be removed from every linked agent directory and its install record will be cleared. You can restore it from Trash.',
       'skill.removeConfirmAction': 'Delete',
-      'skill.busy': 'Saving…',
       'skill.bind.inputAria': 'Source reference',
       'skill.bind.placeholder': 'Skill name, owner/repo, or a GitHub link',
       'skill.bind.hint': 'Updating replaces the local skill directory with the source content.',
@@ -925,10 +919,9 @@ window.__ModuleLoader__.load({
 .skd-filterBar{display:grid;grid-template-columns:minmax(14rem,1fr) auto auto auto;align-items:end;gap:10px 12px;padding:0 0 14px;border:0;border-bottom:1px solid var(--skd-line);border-radius:0;background:none}
 .skd-filterBar>.skd-field>.skd-select{inline-size:100%;min-inline-size:8.5rem;max-inline-size:15rem}
 
-.skd-tableHeading{display:grid;grid-template-columns:minmax(0,1fr) 3.75rem 10.5rem 2.25rem;gap:0 18px;padding:0 16px 4px;margin-bottom:-10px;color:var(--skd-muted);font-size:.6875rem;font-weight:500;letter-spacing:.01em}
-.skd-tableHeading span:nth-child(2){text-align:end}
+.skd-tableHeading{display:grid;grid-template-columns:minmax(0,1fr) 10.5rem 2.25rem;gap:0 18px;padding:0 16px 4px;margin-bottom:-10px;color:var(--skd-muted);font-size:.6875rem;font-weight:500;letter-spacing:.01em}
 .skd-list{margin:0;padding:0;list-style:none;border:1px solid var(--skd-line);border-radius:var(--skd-radius);overflow:hidden;background:var(--skd-bg)}
-.skd-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 3.75rem 10.5rem 2.25rem;gap:4px 18px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--skd-line);transition:background-color .15s var(--skd-ease)}
+.skd-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 10.5rem 2.25rem;gap:4px 18px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--skd-line);transition:background-color .15s var(--skd-ease)}
 .skd-list>li:last-child .skd-row{border-bottom:0}
 .skd-row[data-closed] .skd-rowMain{opacity:.72}
 .skd-row[data-busy]{opacity:.68}
@@ -940,9 +933,6 @@ window.__ModuleLoader__.load({
 .skd-row:has(.skd-rowName:focus-visible) .skd-rowMain{outline:2px solid var(--skd-accent);outline-offset:2px;border-radius:6px}
 .skd-rowDesc{margin:0;max-width:90ch;color:var(--skd-muted);font-size:.78125rem;line-height:1.5;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:1;line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .skd-rowRail{display:grid;grid-template-columns:subgrid;grid-column:2 / -1;align-items:center}
-.skd-metric{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:end}
-.skd-metric .skd-micro{display:none}
-.skd-metricValue{font-size:.875rem;line-height:1.4;font-weight:500;color:var(--skd-fg)}
 
 .skd-switchGroup{display:flex;flex-direction:column;gap:4px;border:0;padding:0}
 .skd-switchRow{display:flex;align-items:center;min-width:0}
@@ -986,7 +976,7 @@ window.__ModuleLoader__.load({
 .skd-skelBlock{display:block;border-radius:var(--skd-radius-sm);background:var(--skd-skeleton);animation:skd-skeleton-pulse 2s cubic-bezier(.36,0,.64,1) infinite}
 .skd-skelFilterBar{display:grid;grid-template-columns:minmax(14rem,1fr) 9rem 9rem 9rem;gap:12px;padding:0 0 14px;border-bottom:1px solid var(--skd-line)}
 .skd-skelInput{height:36px;border-radius:var(--skd-radius-sm)}
-.skd-skelRow{display:grid;grid-template-columns:minmax(0,1fr) 3.75rem 10.5rem 2.25rem;gap:6px 18px;align-items:center;padding:13px 16px;border-bottom:1px solid var(--skd-line)}
+.skd-skelRow{display:grid;grid-template-columns:minmax(0,1fr) 10.5rem 2.25rem;gap:6px 18px;align-items:center;padding:13px 16px;border-bottom:1px solid var(--skd-line)}
 .skd-skelRow:last-child{border-bottom:0}
 .skd-skelRowMain{display:flex;flex-direction:column;gap:8px;min-width:0}
 .skd-skelSwitches{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
@@ -1221,8 +1211,6 @@ window.__ModuleLoader__.load({
   .skd-tableHeading{display:none}
   .skd-row,.skd-skelRow{grid-template-columns:minmax(0,1fr);padding:14px 12px;gap:10px}
   .skd-rowRail{display:flex;grid-column:auto;align-items:center;justify-content:space-between;gap:12px}
-  .skd-metric{align-items:flex-start;text-align:start}
-  .skd-metric .skd-micro{display:block}
   .skd-switchGroup{flex:1;max-width:220px;gap:6px}
   .skd-switchControl{min-block-size:40px}
   .skd-rankHead{display:none}
@@ -2953,7 +2941,7 @@ window.__ModuleLoader__.load({
       }, panelContent);
     }
 
-    /** One installed skill: identity, description, calls, one switch, and its menu. */
+    /** One installed skill: identity, description, one switch, and its menu. */
     function SkillRowBase(props) {
       const {
         skill, t, frequent, busy, writesLocked, pathShown, confirming, runtimes, updatable,
@@ -2964,10 +2952,6 @@ window.__ModuleLoader__.load({
       const source = textOf(skill?.source);
       const description = textOf(skill?.description);
       const badge = runtimeBadge(skill, runtimes);
-      const usage = objectOf(skill?.usage);
-      const calls = countOf(usage?.count);
-      const byModel = countOf(usage?.byModel);
-      const byUser = countOf(usage?.byUser);
       const writable = skill?.writable === true;
       const modelInvocable = skill?.modelInvocable === true;
       const userInvocable = skill?.userInvocable === true;
@@ -3027,15 +3011,6 @@ window.__ModuleLoader__.load({
             t(originVersion !== '' ? 'skill.originVersion' : 'skill.origin', { ref: originShort, version: originVersion })),
         ),
         el('div', { className: 'skd-rowRail' },
-          el('div', { className: 'skd-metric' },
-            // The micro label turns into the saving note while this row awaits its Host answer.
-            el('span', { className: 'skd-micro' }, busy === true ? t('skill.busy') : t('skill.callsLabel')),
-            el('span', {
-              className: 'skd-metricValue',
-              title: t('skill.usageTitle', { count: calls, model: byModel, user: byUser }),
-            }, el('span', { 'aria-hidden': true }, String(calls)),
-            el('span', { className: 'skd-visuallyHidden' }, t('skill.usageTitle', { count: calls, model: byModel, user: byUser }))),
-          ),
           el('div', { className: 'skd-switchGroup', role: 'group', 'aria-label': t('installed.permissions') },
             el('div', { className: 'skd-switchRow' },
               el(Switch, {
@@ -4436,7 +4411,6 @@ window.__ModuleLoader__.load({
                       el('span', { className: 'skd-skelBlock', style: { height: '15px', width: (28 + (index % 3) * 10) + '%' } }),
                       el('span', { className: 'skd-skelBlock', style: { height: '12px', width: (58 + (index % 2) * 16) + '%' } }),
                     ),
-                    el('span', { className: 'skd-skelBlock', style: { height: '16px', width: '28px', justifySelf: 'end' } }),
                     el('div', { className: 'skd-skelSwitches' },
                       el('span', { className: 'skd-skelBlock', style: { height: '16px', width: '96px', borderRadius: '999px' } }),
                       el('span', { className: 'skd-skelBlock', style: { height: '16px', width: '96px', borderRadius: '999px' } }),
@@ -4563,7 +4537,7 @@ window.__ModuleLoader__.load({
                 hasFilters && visible.length > 0 && el(Button, { className: 'skd-button', 'data-variant': 'text', onClick: resetFilters }, t('installed.reset'))),
               tab === 'installed' && visible.length > 0 && el('p', { className: 'skd-noteLine' }, t('installed.hint')),
               tab === 'installed' && visible.length > 0 && el('div', { className: 'skd-tableHeading', 'aria-hidden': true },
-                el('span', null, t('overview.skills')), el('span', null, t('skill.callsLabel')),
+                el('span', null, t('overview.skills')),
                 el('span', null, t('installed.permissions')), el('span')),
               // A row memo would outlive a language switch, since the translator keeps its identity,
               // so one localized string rides along as part of the row's props.

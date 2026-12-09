@@ -12,7 +12,7 @@
 - 组合 Agent 与调用状态筛选，按调用最多、名称或最近使用排序，空结果可一键清除筛选。
 - 并行扫描各预设目录（`agentPresets` 与 `skills.list({ scope })`），被多个预设共享的技能只出现一行，页签附带已安装数量角标。
 - 从各自的技能根目录检测编程 Agent（Claude Code、Codex、Cursor、Gemini CLI、GitHub Copilot、OpenCode、Amp、Cline、Droid、Kilo Code、Kimi Code CLI、Pi、Warp、Zed、fx），并在每行标出读取它的 Agent。清单对齐 `skills` CLI 注册表（`vercel-labs/skills/src/agents.ts`），通用 `.agents/skills` 根目录对所有读取它的 Agent 生效，同时识别非通用 Agent 各自根目录下的单文件 `.md` 技能；DSH 始终能看到全部技能。
-- 显示来源（`user-agents`、`user-dsh`、`project-*`、`custom`、`bundled`）与调用次数；位于 DSH 安装目录（bundled 与 `app.asar` 内）的技能标为`只读`，插件不会修改。
+- 显示来源（`user-agents`、`user-dsh`、`project-*`、`custom`、`bundled`）；位于 DSH 安装目录（bundled 与 `app.asar` 内）的技能标为`只读`，插件不会修改。
 - 每行提供**自动调用**一个开关，悬停显示说明；作者声明了 `user-invocable: false` 时显示只读的**仅模型可用**徽章；作者把两条路径都关掉时标记为**已停用**。
 - 行菜单提供**更新**、**删除**与**查看路径**。可写但没有来源记录的技能改为显示**关联来源**：填一个引用（`multi-search-engine`、`owner/repo`、`owner/repo@分支#路径` 或 GitHub 链接），关联来源并同时完成一次更新。已有来源的技能在描述下方多一行 `来源 <ref>`；压缩包地址显示为「域名 + 技能名」，完整地址放在提示里。
 - `高频`标记标出调用次数 ≥ 3 且高于面板自身 75 分位的技能，无需打开统计页即可发现高频调用技能。
