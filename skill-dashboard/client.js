@@ -1184,6 +1184,7 @@ window.__ModuleLoader__.load({
 
 @media (hover:hover){
   .skd-tab:hover,.skd-segment:not(:disabled):hover{color:var(--skd-fg)}
+  .skd-discover .skd-segment:not(:disabled):not([data-active]):hover{background:none}
   .skd-button:not(:disabled):hover,.skd-iconButton:not(:disabled):hover,.skd-menuItem:not(:disabled):hover,.skd-periodSort:hover,.skd-fileButton:hover,.skd-folderLabel:hover{background:var(--skd-hover);color:var(--skd-fg)}
   .skd-button[data-variant=primary]:not(:disabled):hover{background:var(--skd-accent-hover);color:var(--skd-on-accent)}
   .skd-button[data-variant=danger]:not(:disabled):hover{background:var(--skd-error-bg);color:var(--skd-error)}
