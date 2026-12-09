@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.2](https://github.com/tzzs/dsh-skill-dashboard/compare/v2.0.1...v2.0.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **client:** remove hover box from discover source tabs ([#41](https://github.com/tzzs/dsh-skill-dashboard/issues/41)) ([3913e8c](https://github.com/tzzs/dsh-skill-dashboard/commit/3913e8cc9a0d9872104314305df2ee06352a2c2d))
+
 ## [2.0.1](https://github.com/tzzs/dsh-skill-dashboard/compare/v2.0.0...v2.0.1) (2026-12-03)
 
 
