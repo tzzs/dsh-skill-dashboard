@@ -1077,3 +1077,14 @@ test('a kept row in the tally offers unkeep rather than keep', () => {
   assert.deepEqual(Array.from(diagnosisTally(diagnosisRows(diagnosis, { bucket: 'active' }), ['code-review']).keep), [],
     'a row the Host marked cannot be kept is not a target');
 });
+
+test('discover source tabs keep a text-only hover, with no boxed background', () => {
+  // The generic segmented hover paints --skd-hover; with the discover tabs' zero
+  // horizontal padding that reads as a grey slab hugging the label. The underline
+  // appearance must cancel it inside the hover-capable media block.
+  const hoverBlock = source.slice(source.indexOf('@media (hover:hover){'));
+  const rule = '.skd-discover .skd-segment:not(:disabled):not([data-active]):hover{background:none}';
+  assert.ok(hoverBlock.includes(rule), 'the discover hover override lives in the hover media block');
+  assert.ok(source.indexOf(rule) > source.indexOf('.skd-segment:not(:disabled):not([data-active]):hover'),
+    'the override follows the generic hover rule it cancels');
+});
