@@ -434,6 +434,12 @@ test('the installation keeps one invocation switch and never writes user-invocab
   assert.equal(source.includes('userInvocable: next'), false, 'the retired /name switch cannot come back');
 });
 
+test('the installed list shows no per-row call count column', () => {
+  assert.equal(source.includes('skill.callsLabel'), false, 'the calls column label is gone');
+  assert.equal(source.includes('skd-metric'), false, 'the metric cell is gone');
+  assert.match(source, /\.skd-row\{[^}]*grid-template-columns:minmax\(0,1fr\) 10\.5rem 2\.25rem/, 'rows keep identity, switch, and menu tracks');
+});
+
 const updateCheckOf = (runtime) => runtime.store.getSnapshot().updateCheck;
 const updateApplyOf = (runtime) => runtime.store.getSnapshot().updateApply;
 const updateCheckShape = (record) => record === null ? null : {
