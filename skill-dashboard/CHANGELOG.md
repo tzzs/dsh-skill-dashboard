@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.2](https://github.com/tzzs/dsh-skill-dashboard/compare/v2.0.1...v2.0.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **client:** remove hover box from discover source tabs ([#41](https://github.com/tzzs/dsh-skill-dashboard/issues/41)) ([3913e8c](https://github.com/tzzs/dsh-skill-dashboard/commit/3913e8cc9a0d9872104314305df2ee06352a2c2d))
+* **host:** drop the removed connection.requestRejection fence ([#45](https://github.com/tzzs/dsh-skill-dashboard/issues/45)) ([5c8c418](https://github.com/tzzs/dsh-skill-dashboard/commit/5c8c4181258f5955e4d253bc96aa9220855423e7))
+
 ## [2.0.1](https://github.com/tzzs/dsh-skill-dashboard/compare/v2.0.0...v2.0.1) (2026-12-03)
 
 
