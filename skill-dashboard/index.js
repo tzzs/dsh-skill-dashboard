@@ -5207,21 +5207,6 @@ export function apply(ctx) {
     res.end()
   }
 
-  /** The documented trust fence; every route runs it first. */
-  function rejected(req, res) {
-    let connection
-    try {
-      connection = ctx.get('connection')
-    } catch {
-      connection = undefined
-    }
-    const rejection = connection === undefined ? undefined : connection.requestRejection(req)
-    if (rejection === undefined) return false
-    res.statusCode = rejection
-    res.end()
-    return true
-  }
-
   /** Bound one request body in memory; null means the ceiling was passed. */
   const readBoundedBody = async (req) => {
     const chunks = []
@@ -5275,13 +5260,10 @@ export function apply(ctx) {
   }
 
   /** Wrap a route so no handler can ever throw out into the carrier. */
+  // WebServer admits every route before its handler runs: `auth` defaults to
+  // `required`, and the handler receives the admitted Peer. The plugin does not
+  // re-check the connection itself (the 0.2 `requestRejection` fence is gone).
   const guard = (method, run) => (req, res) => {
-    try {
-      if (rejected(req, res)) return
-    } catch (error) {
-      sendJson(res, 500, failure('internal-error', errorMessage(error)))
-      return
-    }
     if (req.method !== method) {
       sendMethodNotAllowed(res, method)
       return

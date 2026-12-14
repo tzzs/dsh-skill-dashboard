@@ -218,8 +218,8 @@ request. `GITHUB_TOKEN` / `GH_TOKEN` is sent when the Host environment already h
 | `test/*.mjs` | Offline helper, route and preview assertions; `real-skills` is a manual sweep |
 
 Host routes (`GET /skill-dashboard/state`, `POST /skill-dashboard/action`,
-`POST /skill-dashboard/discover`, `POST /skill-dashboard/preview`) all start with the connection trust fence and answer JSON;
-no handler can throw into the carrier.
+`POST /skill-dashboard/discover`, `POST /skill-dashboard/preview`) are admitted by WebServer
+(authenticated by default) and answer JSON; no handler can throw into the carrier.
 
 ## Data the plugin owns
 

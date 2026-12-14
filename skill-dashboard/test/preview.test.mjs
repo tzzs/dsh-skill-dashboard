@@ -44,11 +44,13 @@ await put(join(dirname(flat), 'private.md'), 'PRIVATE')
 const bundled = await put(join(temporary, 'bundled', 'demo', 'SKILL.md'))
 const catalog = [main, flat, bundled].map((path, index) => ({ name: `fixture-${index}`, description: 'Catalog description.', path, source: index === 2 ? 'bundled' : 'custom', provider: 'filesystem' }))
 
-function host(skills = catalog, rejection) {
+function host(skills = catalog) {
   const routes = new Map()
   const ctx = {
     skills: { list: async () => skills },
-    get: (name) => name === 'connection' && rejection !== undefined ? { requestRejection: () => rejection } : undefined,
+    // The live 0.3 Connection service: routes are admitted by WebServer, and
+    // `requestRejection` no longer exists on this service.
+    get: (name) => name === 'connection' ? { admit: () => ({ kind: 'allow' }) } : undefined,
     logger: { info() {}, warn() {} },
     on() {},
     effect: (factory) => {
@@ -74,7 +76,7 @@ function host(skills = catalog, rejection) {
       once() {}, off() {},
       end(text) { this.writableEnded = true; resolveReply({ status: this.statusCode, headers: this.headers, body: text ? JSON.parse(text) : null }) },
     }
-    routes.get('/skill-dashboard/preview').handler(req, res)
+    await routes.get('/skill-dashboard/preview').handler(req, res)
     return reply
   }
 }
@@ -162,7 +164,7 @@ test('file count and directory depth caps report omitted entries', async () => {
   assert.deepEqual(nested.body.files.map((file) => file.path), ['SKILL.md'])
 })
 
-test('method, JSON size/type and trust fences match other Host routes', async () => {
+test('method, JSON size/type and route guards match other Host routes', async () => {
   const method = await call({}, { method: 'GET' })
   assert.equal(method.status, 405)
   assert.equal(method.headers.allow, 'POST')
@@ -170,7 +172,6 @@ test('method, JSON size/type and trust fences match other Host routes', async ()
   assert.equal((await call({}, { raw: '{' })).status, 400)
   assert.equal((await call({}, { raw: '[]' })).status, 400)
   assert.equal((await call({}, { raw: 'x'.repeat(1024 * 1024 + 1) })).status, 413)
-  assert.equal((await host(catalog, 403)({}, { method: 'GET', raw: '{' })).status, 403)
   assert.equal((await call({ source: 'unknown', ref: 'demo', name: 'demo' })).status, 400)
   for (const ref of ['../repo', 'owner/../repo', 'https://example.com', 'owner/repo?x']) {
     assert.equal((await call({ source: 'skills-sh', ref, name: 'demo' })).status, 400)

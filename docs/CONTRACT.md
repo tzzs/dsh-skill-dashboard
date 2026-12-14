@@ -8,8 +8,9 @@ the coding-agent registry, the CSS token rules, and the READMEs' own claims.
 ## Transport
 
 No generated Remote namespace is available to a plain-JS bundle, so the Client talks to
-the Host over four exact HTTP routes with same-origin `fetch`, behind the `connection`
-request-rejection fence. The Client must never fetch a third-party host: both registries
+the Host over four exact HTTP routes with same-origin `fetch`. WebServer admits each route
+before its handler runs (`auth` defaults to `required`), so the plugin does not re-check
+the connection itself. The Client must never fetch a third-party host: both registries
 send no CORS headers, so every registry call is proxied through the Host. (Checked.)
 
 ## Invocation policy
