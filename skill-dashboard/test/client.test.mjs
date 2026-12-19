@@ -84,6 +84,23 @@ test('the origin line shortens an archive URL and leaves a repository reference 
   assert.equal(originLabel(undefined), '');
 });
 
+test('discovery uses the same-origin Host route for both external registries', async () => {
+  const calls = [];
+  const { createRuntime } = loadClient(async (url, init) => {
+    calls.push({ url, method: init.method });
+    return { ok: true, json: async () => ({ ok: true, items: [] }) };
+  });
+  const runtime = createRuntime();
+  for (const source of ['skills-sh', 'tencent']) {
+    runtime.selectSource(source);
+    await runtime.runDiscover(source, 'example');
+  }
+  assert.deepEqual(calls, [
+    { url: 'skill-dashboard/discover', method: 'POST' },
+    { url: 'skill-dashboard/discover', method: 'POST' },
+  ]);
+});
+
 test('switching discovery source invalidates pending success and failure responses', async () => {
   for (const ok of [true, false]) {
     let answer;
